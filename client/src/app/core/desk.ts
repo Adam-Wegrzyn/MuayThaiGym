@@ -1,4 +1,4 @@
-const KEY = 'camp-desk-v1';
+const KEY = 'camp-desk-v2';
 
 interface User {
   email: string;
@@ -125,7 +125,6 @@ interface Db {
     durationDays: number | null;
     includesAccommodation: boolean;
     publicPrice: number;
-    localPrice: number;
     isActive: boolean;
     sortOrder: number;
   }[];
@@ -158,14 +157,6 @@ interface Db {
   };
 }
 
-const users: User[] = [
-  { email: 'praew@muaythaigym.test', password: 'muay123', role: 'Owner', name: 'แพรว', studentId: null, trainerId: null },
-  { email: 'somchai@muaythaigym.test', password: 'muay123', role: 'Trainer', name: 'ครูสมชาย', studentId: null, trainerId: 't-somchai' },
-  { email: 'nok@muaythaigym.test', password: 'muay123', role: 'Trainer', name: 'ครูนอก', studentId: null, trainerId: 't-nok' },
-  { email: 'anan@muaythaigym.test', password: 'muay123', role: 'Trainer', name: 'ครูอนันต์', studentId: null, trainerId: 't-anan' },
-  { email: 'nicha@muaythaigym.test', password: 'muay123', role: 'Student', name: 'Nicha', studentId: 's-nicha', trainerId: null },
-];
-
 function today(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date());
 }
@@ -184,44 +175,21 @@ function id(prefix: string): string {
   return `${prefix}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-function promptPay(amount: number): string {
-  const formatted = amount.toFixed(2);
-  const account = '0016A00000067701011101130066891234567';
-  const body = `00020101021229${String(account.length).padStart(2, '0')}${account}52040000530376454${String(formatted.length).padStart(2, '0')}${formatted}5802TH5913MUAY THAI GYM6007BANGKOK6304`;
-  let crc = 0xffff;
-  for (const code of new TextEncoder().encode(body)) {
-    crc ^= code << 8;
-    for (let i = 0; i < 8; i++) crc = crc & 0x8000 ? (crc << 1) ^ 0x1021 : crc << 1;
-    crc &= 0xffff;
-  }
-  return body + crc.toString(16).toUpperCase().padStart(4, '0');
-}
-
 function seed(): Db {
   const day = today();
-  const local = 'tier-local';
   const packages = [
-    pack('p-drop', 'Drop-in', 'รายครั้ง', 'DropIn', 1, 1, false, 500, 350, 1),
-    pack('p-10', '10 Sessions', '10 ครั้ง', 'Sessions', 10, 60, false, 4500, 3200, 2),
-    pack('p-week', '1 Week', '1 สัปดาห์', 'Weekly', null, 7, false, 3500, 2500, 3),
-    pack('p-month', '1 Month', '1 เดือน', 'Monthly', null, 30, false, 9000, 6500, 4),
-    pack('p-month-room', '1 Month + Room', '1 เดือน + ห้อง', 'Monthly', null, 30, true, 18000, 14000, 5),
-    pack('p-3', '3 Months', '3 เดือน', 'MultiMonth', null, 90, false, 24000, 18000, 6),
+    pack('p-drop', 'Drop-in', 'รายครั้ง', 'DropIn', 1, 1, false, 500, 1),
+    pack('p-10', '10 Sessions', '10 ครั้ง', 'Sessions', 10, 60, false, 4500, 2),
+    pack('p-week', '1 Week', '1 สัปดาห์', 'Weekly', null, 7, false, 3500, 3),
+    pack('p-month', '1 Month', '1 เดือน', 'Monthly', null, 30, false, 9000, 4),
+    pack('p-month-room', '1 Month + Room', '1 เดือน + ห้อง', 'Monthly', null, 30, true, 18000, 5),
+    pack('p-3', '3 Months', '3 เดือน', 'MultiMonth', null, 90, false, 24000, 6),
   ];
   const rooms = [
     room('r1', 'Bungalow 1', 'บังกะโล 1', 'Private', 800, 4500, 12000),
     room('r2', 'Bungalow 2', 'บังกะโล 2', 'Private', 800, 4500, 12000),
     room('r3', 'Fan Room', 'ห้องพัดลม', 'Shared', 400, 2500, 7000),
     room('r4', 'Dorm Bed', 'เตียงหอพัก', 'Dorm', 250, 1500, 4000),
-  ];
-  const students: Student[] = [
-    student('s-nicha', 'Nicha', '0811111111', 'nicha.line', 'nicha@muaythaigym.test', local, 'nicha0001'),
-    student('s-arthit', 'Arthit', '0822222222', 'arthit', '', local, 'arthit0001'),
-    student('s-mika', 'Mika Sato', '0833333333', '', 'mika@example.com', null, 'mika000001'),
-    student('s-luca', 'Luca Rossi', '0844444444', 'luca', 'luca@example.com', null, 'luca000001'),
-    student('s-wichai', 'Wichai', '0855555555', '', '', null, 'wichai0001'),
-    student('s-mai', 'Mai', '0866666666', 'mai', '', local, 'mai0000001'),
-    student('s-ploy', 'Ploy', '0877777777', '', '', null, 'ploy000001'),
   ];
   const sessions: Session[] = [];
   for (let offset = 0; offset < 8; offset++) {
@@ -233,70 +201,33 @@ function seed(): Db {
     sessions.push(session(date, '16:00', '17:30', 'All Levels', 'มวยไทยทั่วไป', 20, 'ครูอนันต์'));
     if (week === 2 || week === 4 || week === 6) sessions.push(session(date, '09:00', '10:00', 'Clinch', 'คลินช์', 12, 'ครูนอก'));
   }
-  const nichaStart = addDays(day, -25);
-  const nichaPass = membership('s-nicha', packages[3], 6500, nichaStart, null, 'Paid', null);
-  const arthitPass = membership('s-arthit', packages[1], 3200, addDays(day, -15), 3, 'Paid', null);
-  const maiPass = membership('s-mai', packages[2], 2500, addDays(day, -4), null, 'Paid', null);
-  const lucaPass = membership('s-luca', packages[4], 18000, addDays(day, -2), null, 'Unpaid', 'line');
-  const lucaPay = charge('s-luca', null, lucaPass.id, packages[4].nameTh, 18000, 'Public');
-  lucaPass.paymentId = lucaPay.id;
-  const morning = sessions.find((row) => row.date === day && row.start === '07:30');
-  const afternoon = sessions.find((row) => row.date === day && row.start === '16:00');
-  const bookings: Booking[] = [];
-  const payments: Payment[] = [lucaPay];
-  if (morning) {
-    bookings.push(book('s-nicha', morning, nichaPass.id, 0, 'Paid', 'Class', false, ''));
-    const mika = book('s-mika', morning, null, 500, 'Unpaid', 'Class', false, 'instagram');
-    const mikaPay = charge('s-mika', mika.id, null, 'รายครั้ง', 500, 'Public');
-    mika.paymentId = mikaPay.id;
-    bookings.push(mika);
-    payments.push(mikaPay);
-    const wichai = book('s-wichai', morning, null, 500, 'Paid', 'WalkIn', true, 'walk-in');
-    bookings.push(wichai);
-  }
-  if (afternoon) bookings.push(book('s-arthit', afternoon, arthitPass.id, 0, 'Paid', 'Class', false, ''));
   const slots: Slot[] = [
-    { id: 'slot-luca', date: day, start: '10:00', end: '11:00', trainerId: 't-somchai', trainerName: 'ครูสมชาย', status: 'Requested', studentId: 's-luca', bookingId: 'b-luca-private' },
-    { id: 'slot-ploy', date: day, start: '10:30', end: '11:30', trainerId: 't-nok', trainerName: 'ครูนอก', status: 'Accepted', studentId: 's-ploy', bookingId: 'b-ploy' },
     { id: 'slot-open', date: day, start: '11:00', end: '12:00', trainerId: 't-somchai', trainerName: 'ครูสมชาย', status: 'Open', studentId: null, bookingId: null },
   ];
-  bookings.push({
-    id: 'b-luca-private', studentId: 's-luca', kind: 'Private', sessionId: null, slotId: 'slot-luca', passId: lucaPass.id,
-    status: 'Pending', paymentStatus: 'Paid', amountDue: 0, amountPaid: 0, source: 'line', checkedIn: false, paymentId: null, description: 'ส่วนตัว · ครูสมชาย',
-  });
-  const ployPay = charge('s-ploy', 'b-ploy', null, 'ส่วนตัว · ครูนอก', 800, 'Public');
-  payments.push(ployPay);
-  bookings.push({
-    id: 'b-ploy', studentId: 's-ploy', kind: 'Private', sessionId: null, slotId: 'slot-ploy', passId: null,
-    status: 'Confirmed', paymentStatus: 'Unpaid', amountDue: 800, amountPaid: 0, source: null, checkedIn: false, paymentId: ployPay.id, description: 'ส่วนตัว · ครูนอก',
-  });
   return {
-    students,
-    passes: [nichaPass, arthitPass, maiPass, lucaPass],
-    bookings,
-    payments,
-    stays: [
-      { id: 'stay-nicha', roomId: 'r1', studentId: 's-nicha', checkIn: nichaStart, checkOut: addDays(nichaStart, 30), included: true, status: 'Reserved' },
-      { id: 'stay-luca', roomId: 'r2', studentId: 's-luca', checkIn: addDays(day, -2), checkOut: addDays(day, 28), included: true, status: 'Reserved' },
-    ],
+    students: [],
+    passes: [],
+    bookings: [],
+    payments: [],
+    stays: [],
     sessions,
     slots,
     closed: [{ id: 'closed-father', date: `${day.slice(0, 4)}-12-05`, reason: 'วันพ่อ' }],
     notes: [],
-    tiers: [{ id: local, name: 'Local', nameTh: 'คนท้องถิ่น' }],
+    tiers: [],
     packages,
     rooms,
     settings: {
-      name: 'Muay Thai Gym', phone: '0891234567', lineId: '@muaythaigym', promptPayId: '0891234567', promptPayIdType: 'Mobile',
+      name: 'Muay Thai Gym', phone: '', lineId: '@muaythaigym', promptPayId: '', promptPayIdType: 'Mobile',
       cancellationNoticeHours: 24, noShowCountsAsUsed: true, lateCancelCountsAsUsed: true, privateSessionPrice: 800,
       merchantName: 'Muay Thai Gym', city: 'Bangkok', taglineTh: 'ค่ายมวยไทยในกรุงเทพฯ', taglineEn: 'A Muay Thai gym in Bangkok',
-      address: '123 Sukhumvit 24, Khlong Tan, Bangkok', email: 'hello@muaythaigym.test', defaultLanguage: 'th',
+      address: '123 Sukhumvit 24, Khlong Tan, Bangkok', email: '', defaultLanguage: 'th',
     },
   };
 }
 
-function pack(pid: string, name: string, nameTh: string, kind: string, sessionCount: number | null, durationDays: number | null, includesAccommodation: boolean, publicPrice: number, localPrice: number, sortOrder: number) {
-  return { id: pid, name, nameTh, description: '', descriptionTh: '', kind, sessionCount, durationDays, includesAccommodation, publicPrice, localPrice, isActive: true, sortOrder };
+function pack(pid: string, name: string, nameTh: string, kind: string, sessionCount: number | null, durationDays: number | null, includesAccommodation: boolean, publicPrice: number, sortOrder: number) {
+  return { id: pid, name, nameTh, description: '', descriptionTh: '', kind, sessionCount, durationDays, includesAccommodation, publicPrice, isActive: true, sortOrder };
 }
 
 function room(rid: string, name: string, nameTh: string, type: string, night: number, week: number, month: number) {
@@ -329,7 +260,7 @@ function book(studentId: string, row: Session, passId: string | null, amount: nu
 }
 
 function charge(studentId: string, bookingId: string | null, passId: string | null, description: string, amount: number, tierName: string): Payment {
-  return { id: id('pay'), studentId, bookingId, passId, description, amount, status: 'Pending', method: 'PromptPay', promptPayPayload: promptPay(amount), hasSlip: false, tierName };
+  return { id: id('pay'), studentId, bookingId, passId, description, amount, status: 'Pending', method: 'Cash', promptPayPayload: null, hasSlip: false, tierName };
 }
 
 function load(): Db {
@@ -350,9 +281,8 @@ function fail(code: string): never {
   throw new Error(code);
 }
 
-function userFrom(token: string | null): User | null {
-  if (!token?.startsWith('desk:')) return null;
-  return users.find((row) => row.email === token.slice(5)) ?? null;
+function userFrom(_token: string | null): User | null {
+  return null;
 }
 
 function nameOf(db: Db, studentId: string): string {
@@ -445,11 +375,8 @@ function todayView(db: Db, who: User | null) {
     weekdayTh: new Intl.DateTimeFormat('th-TH', { weekday: 'long', timeZone: 'Asia/Bangkok' }).format(new Date()),
     weekdayEn: new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: 'Asia/Bangkok' }).format(new Date()),
     gymClosed: db.closed.some((row) => row.date === day),
-    monthRevenue: paid.reduce((sum, row) => sum + row.amount, 0) + 12700,
-    revenueByTier: [
-      { tierName: 'Local', amount: 12200 },
-      { tierName: 'Public', amount: 500 + paid.filter((row) => row.tierName === 'Public').reduce((sum, row) => sum + row.amount, 0) },
-    ],
+    monthRevenue: paid.reduce((sum, row) => sum + row.amount, 0),
+    revenueByTier: paid.length ? [{ tierName: 'Public', amount: paid.reduce((sum, row) => sum + row.amount, 0) }] : [],
     classes: classes.map((row) => ({
       sessionId: row.id, name: row.name, nameTh: row.nameTh, startTime: row.start, endTime: row.end,
       booked: db.bookings.filter((item) => item.sessionId === row.id && item.status !== 'Cancelled').length,
@@ -487,11 +414,7 @@ export function deskHandle(path: string, method: string, rawBody: BodyInit | nul
   const who = userFrom(token);
   const parts = url.pathname.split('/').filter(Boolean);
 
-  if (method === 'POST' && url.pathname === '/api/auth/login') {
-    const found = users.find((row) => row.email === body['email'] && row.password === body['password']);
-    if (!found) fail('invalid_credentials');
-    return { token: `desk:${found.email}`, role: found.role, displayName: found.name, gymId: 'gym', gymSlug: 'muay-thai-gym', preferredLanguage: 'th', studentId: found.studentId, trainerId: found.trainerId };
-  }
+  if (method === 'POST' && url.pathname === '/api/auth/login') fail('invalid_credentials');
 
   const publicMatch = url.pathname.match(/^\/api\/public\/([^/]+)(?:\/(.*))?$/);
   if (publicMatch) {
@@ -564,15 +487,13 @@ export function deskHandle(path: string, method: string, rawBody: BodyInit | nul
   if (method === 'GET' && url.pathname === '/api/packages') {
     return db.packages.map((row) => ({
       ...row,
-      tierPrices: [{ priceTierId: 'tier-local', tierName: 'Local', mode: 'FixedPrice', amount: row.localPrice, resolvedPrice: row.localPrice }],
+      tierPrices: [],
     }));
   }
   if (method === 'PUT' && url.pathname.startsWith('/api/packages/')) {
     const item = db.packages.find((row) => row.id === parts[2]);
     if (!item) fail('not_found');
     item.publicPrice = Number(body['publicPrice']);
-    const tiers = body['tierPrices'] as unknown as { amount: number }[] | undefined;
-    if (tiers?.[0]) item.localPrice = Number(tiers[0].amount);
     save(db);
     return item;
   }
@@ -632,11 +553,6 @@ function bookClass(db: Db, body: Record<string, string>) {
   let payment: Payment | null = null;
   if (amount > 0) {
     payment = charge(person.id, booking.id, null, row.nameTh, amount, person.priceTierId ? 'Local' : 'Public');
-    if (person.priceTierId) {
-      payment.amount = 350;
-      payment.promptPayPayload = promptPay(350);
-      booking.amountDue = 350;
-    }
     booking.paymentId = payment.id;
     db.payments.push(payment);
   }
@@ -670,15 +586,15 @@ function buyPackage(db: Db, body: Record<string, string>) {
   const item = db.packages.find((row) => row.id === body['packageId']);
   if (!item) fail('not_found');
   const person = ensureStudent(db, body['displayName'], body['phone'], body['lineId'], body['email']);
-  const local = (body['discountCode'] ?? '').toUpperCase() === 'LOCAL' || !!person.priceTierId;
-  const price = local ? item.localPrice : item.publicPrice;
+  if ((body['discountCode'] ?? '').trim()) fail('invalid_code');
+  const price = item.publicPrice;
   if (item.includesAccommodation) {
     const clash = db.stays.some((stay) => stay.roomId === body['roomId'] && stay.status !== 'Cancelled' && stay.checkIn < body['checkOut'] && body['checkIn'] < stay.checkOut);
     if (clash) fail('room_taken');
     db.stays.push({ id: id('stay'), roomId: body['roomId'], studentId: person.id, checkIn: body['checkIn'], checkOut: body['checkOut'], included: true, status: 'Reserved' });
   }
   const membershipRow = membership(person.id, item, price, body['checkIn'] || today(), null, 'Unpaid', body['source'] ?? null);
-  const payment = charge(person.id, null, membershipRow.id, item.nameTh, price, local ? 'Local' : 'Public');
+  const payment = charge(person.id, null, membershipRow.id, item.nameTh, price, 'Public');
   membershipRow.paymentId = payment.id;
   db.passes.push(membershipRow);
   db.payments.push(payment);

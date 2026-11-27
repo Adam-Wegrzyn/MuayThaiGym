@@ -10,7 +10,7 @@ import { I18n } from '../core/i18n';
   imports: [FormsModule, RouterLink],
   template: `
     <div class="phone"><div class="page">
-      <div class="top"><a class="brand" routerLink="/g/muay-thai-gym">{{ i18n.t('camp') }} <span>Camp</span></a>
+      <div class="top"><a class="brand" routerLink="/g/muay-thai-gym">ค่าย <span>Camp</span></a>
         <button class="lang" type="button" (click)="i18n.toggle()">{{ i18n.lang() === 'th' ? 'EN' : 'TH' }}</button>
       </div>
       <h1>{{ i18n.t('login') }}</h1>

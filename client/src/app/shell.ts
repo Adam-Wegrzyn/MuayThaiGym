@@ -10,7 +10,7 @@ import { I18n } from './core/i18n';
     <div class="phone">
       <div class="page">
         <div class="top">
-          <div class="brand">{{ i18n.t('camp') }} <span>Camp</span></div>
+          <div class="brand">ค่าย <span>Camp</span></div>
           <button class="lang" type="button" (click)="i18n.toggle()">{{ i18n.lang() === 'th' ? 'EN' : 'TH' }}</button>
         </div>
         <router-outlet />

@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { Auth } from './auth';
+import { deskHandle } from './desk';
 
 @Injectable({ providedIn: 'root' })
 export class Api {
@@ -28,7 +29,7 @@ export class Api {
     const token = this.auth.token();
     if (token) headers['Authorization'] = `Bearer ${token}`;
     const response = await fetch(path, { method: 'POST', headers, body: data });
-    return this.read(response);
+    return this.interpret(path, 'POST', null, response);
   }
 
   private send<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -36,11 +37,13 @@ export class Api {
     if (init.body) headers['Content-Type'] = 'application/json';
     const token = this.auth.token();
     if (token) headers['Authorization'] = `Bearer ${token}`;
-    return fetch(path, { ...init, headers }).then((response) => this.read(response));
+    return fetch(path, { ...init, headers }).then((response) => this.interpret(path, init.method ?? 'GET', init.body, response));
   }
 
-  private async read<T>(response: Response): Promise<T> {
+  private async interpret<T>(path: string, method: string, rawBody: BodyInit | null | undefined, response: Response): Promise<T> {
     if (response.status === 204) return undefined as T;
+    const type = response.headers.get('content-type') ?? '';
+    if (!type.includes('json')) return deskHandle(path, method, rawBody, this.auth.token()) as T;
     const body = await response.json().catch(() => ({}));
     if (!response.ok) {
       const code = typeof body.code === 'string' ? body.code : 'server_error';

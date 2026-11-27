@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { authGuard, staffGuard } from './core/auth';
+import { authGuard, ownerGuard, staffGuard } from './core/auth';
 import { BookPage } from './pages/book';
 import { CheckinPage } from './pages/checkin';
 import { LoginPage } from './pages/login';
@@ -31,8 +31,8 @@ export const routes: Routes = [
       { path: 'students/:id', component: StudentPage, canActivate: [staffGuard] },
       { path: 'rooms', component: RoomsPage, canActivate: [staffGuard] },
       { path: 'packages', component: PackagesPage, canActivate: [staffGuard] },
-      { path: 'settings', component: SettingsPage, canActivate: [staffGuard] },
-      { path: 'pay/:id', component: PayPage },
+      { path: 'settings', component: SettingsPage, canActivate: [ownerGuard] },
+      { path: 'pay/:id', component: PayPage, canActivate: [staffGuard] },
       { path: 'me', component: PassPage },
       { path: 'book', component: BookPage },
       { path: 'notifications', component: NotesPage },

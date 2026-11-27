@@ -45,6 +45,11 @@ export const staffGuard: CanActivateFn = () => {
   return auth.role() === 'Student' ? inject(Router).createUrlTree(['/app/me']) : true;
 };
 
+export const ownerGuard: CanActivateFn = () => {
+  const auth = inject(Auth);
+  return auth.role() === 'Owner' ? true : inject(Router).createUrlTree(['/app/today']);
+};
+
 function read(): Session | null {
   const raw = localStorage.getItem('camp-session');
   if (!raw) return null;

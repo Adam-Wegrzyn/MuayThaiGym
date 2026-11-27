@@ -19,7 +19,7 @@ interface Checkout { passToken: string; amountDue: number; promptPayPayload: str
   template: `
     <div class="phone"><div class="page">
       <div class="top">
-        <div class="brand">{{ i18n.t('camp') }} <span>Camp</span></div>
+        <div class="brand">ค่าย <span>Camp</span></div>
         <button class="lang" type="button" (click)="i18n.toggle()">{{ i18n.lang() === 'th' ? 'EN' : 'TH' }}</button>
       </div>
       @if (home(); as gym) {
@@ -84,7 +84,7 @@ interface Checkout { passToken: string; amountDue: number; promptPayPayload: str
           @if (savedPass()) { · <a class="linkish" [routerLink]="['/g', slug, 'pass', savedPass()]">{{ i18n.t('seePass') }}</a> }
         </p>
       } @else {
-        <p class="empty">{{ i18n.t('loading') }}</p>
+        <p class="empty">{{ error() || i18n.t('loading') }}</p>
       }
     </div></div>
 

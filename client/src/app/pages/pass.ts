@@ -32,7 +32,7 @@ interface Pass { studentName: string; phone: string; packages: PassItem[]; upcom
           }
           <p>@if (item.expiresOn) { {{ i18n.t('until') }} {{ i18n.dmy(item.expiresOn) }} }</p>
           <span class="pill" [class.ok]="item.paymentStatus === 'Paid'" [class.warn]="item.paymentStatus !== 'Paid'">{{ item.paymentStatus === 'Paid' ? i18n.t('paid') : i18n.t('unpaid') }} {{ i18n.baht(item.price) }}</span>
-          @if (item.paymentId) { <a class="btn" [routerLink]="['/app/pay', item.paymentId]">{{ i18n.t('markPaid') }}</a> }
+          @if (item.paymentId && item.paymentStatus !== 'Paid') { <p class="muted">{{ i18n.t('unpaid') }} {{ i18n.baht(item.price) }}</p> }
         </article>
       }
       @if (!card.packages.length) { <p class="empty">{{ i18n.t('empty') }}</p> }

@@ -1,0 +1,56 @@
+import { Injectable, inject, signal } from '@angular/core';
+import { CanActivateFn, Router } from '@angular/router';
+
+export interface Session {
+  token: string;
+  role: string;
+  displayName: string;
+  gymId: string | null;
+  gymSlug: string | null;
+  preferredLanguage: string;
+  studentId: string | null;
+  trainerId: string | null;
+}
+
+@Injectable({ providedIn: 'root' })
+export class Auth {
+  readonly session = signal<Session | null>(read());
+
+  token(): string | null {
+    return this.session()?.token ?? null;
+  }
+
+  role(): string {
+    return this.session()?.role ?? '';
+  }
+
+  set(session: Session): void {
+    localStorage.setItem('camp-session', JSON.stringify(session));
+    this.session.set(session);
+  }
+
+  clear(): void {
+    localStorage.removeItem('camp-session');
+    this.session.set(null);
+  }
+}
+
+export const authGuard: CanActivateFn = () => {
+  const auth = inject(Auth);
+  return auth.token() ? true : inject(Router).createUrlTree(['/login']);
+};
+
+export const staffGuard: CanActivateFn = () => {
+  const auth = inject(Auth);
+  return auth.role() === 'Student' ? inject(Router).createUrlTree(['/app/me']) : true;
+};
+
+function read(): Session | null {
+  const raw = localStorage.getItem('camp-session');
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as Session;
+  } catch {
+    return null;
+  }
+}

@@ -1,0 +1,127 @@
+import { Component, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { Api } from '../core/api';
+import { I18n } from '../core/i18n';
+
+interface Roster { bookingId: string; name: string; checkedIn: boolean; paymentStatus: string; amountDue: number; sessionsRemaining: number | null; }
+interface ClassRow { sessionId: string; nameTh: string; name: string; startTime: string; endTime: string; booked: number; capacity: number; trainerName: string; roster: Roster[]; }
+interface PrivateRow { slotId: string; bookingId: string | null; trainerName: string; startTime: string; endTime: string; status: string; studentName: string | null; amountDue: number; paymentId: string | null; }
+interface Today {
+  dateLabel: string; weekdayTh: string; weekdayEn: string; gymClosed: boolean; monthRevenue: number;
+  revenueByTier: { tierName: string; amount: number }[];
+  classes: ClassRow[];
+  privates: PrivateRow[];
+  expiring: { studentId: string; studentName: string; packageNameTh: string; expiresOn: string; sessionsRemaining: number | null }[];
+  unpaid: { paymentId: string; studentName: string; description: string; amount: number }[];
+  rooms: { roomId: string; name: string; nameTh: string; state: string; guestName: string | null; until: string | null }[];
+}
+
+@Component({
+  selector: 'app-today',
+  imports: [RouterLink],
+  template: `
+    @if (data(); as day) {
+      <p class="kicker">{{ i18n.lang() === 'th' ? day.weekdayTh : day.weekdayEn }}</p>
+      <h1>{{ day.dateLabel }}</h1>
+      @if (day.gymClosed) { <div class="banner">{{ i18n.t('closed') }}</div> }
+      @if (message()) { <div class="banner ok">{{ message() }}</div> }
+      <article class="card">
+        <p class="kicker">{{ i18n.t('revenue') }}</p>
+        <div class="money">{{ i18n.baht(day.monthRevenue) }}</div>
+        <div class="pills">
+          @for (tier of day.revenueByTier; track tier.tierName) {
+            <span class="pill">{{ i18n.tier(tier.tierName) }} {{ i18n.baht(tier.amount) }}</span>
+          }
+        </div>
+      </article>
+
+      @for (row of day.classes; track row.sessionId) {
+        <p class="section-title">{{ i18n.lang() === 'th' ? row.nameTh : row.name }} · {{ row.startTime }}</p>
+        <article class="card">
+          <p>{{ row.trainerName }} · {{ row.booked }}/{{ row.capacity }}</p>
+          @for (person of row.roster; track person.bookingId) {
+            <button class="person" type="button" [disabled]="person.checkedIn" (click)="checkIn(person.bookingId)">
+              <span>{{ person.name }}
+                <small>
+                  @if (person.sessionsRemaining !== null) { {{ i18n.t('sessionsLeft') }} {{ person.sessionsRemaining }} }
+                  @if (person.amountDue > 0) { · {{ i18n.t('unpaid') }} {{ i18n.baht(person.amountDue) }} }
+                </small>
+              </span>
+              <span class="tick">{{ person.checkedIn ? '✓' : '' }}</span>
+            </button>
+          }
+          @if (!row.roster.length) { <p class="empty">{{ i18n.t('empty') }}</p> }
+        </article>
+      }
+
+      <p class="section-title">{{ i18n.t('privates') }}</p>
+      @for (row of day.privates; track row.slotId) {
+        <article class="card private">
+          <div class="time">{{ row.startTime }}</div>
+          <h2>{{ row.studentName || i18n.t('open') }}</h2>
+          <p>{{ row.trainerName }} · {{ i18n.status(row.status) }}</p>
+          @if (row.status === 'Requested') {
+            <div class="row-btns">
+              <button class="btn ok" type="button" (click)="accept(row.slotId)">{{ i18n.t('accept') }}</button>
+              <button class="btn ghost" type="button" (click)="decline(row.slotId)">{{ i18n.t('decline') }}</button>
+            </div>
+          }
+        </article>
+      }
+
+      <p class="section-title">{{ i18n.t('expiring') }}</p>
+      @for (row of day.expiring; track row.studentId + row.expiresOn) {
+        <a class="person" [routerLink]="['/app/students', row.studentId]">
+          <span>{{ row.studentName }} <small>{{ row.packageNameTh }} · {{ i18n.t('until') }} {{ i18n.dmy(row.expiresOn) }}</small></span>
+        </a>
+      }
+      @if (!day.expiring.length) { <p class="empty">{{ i18n.t('empty') }}</p> }
+
+      <p class="section-title">{{ i18n.t('unpaid') }}</p>
+      @for (row of day.unpaid; track row.paymentId) {
+        <a class="person" [routerLink]="['/app/pay', row.paymentId]">
+          <span>{{ row.studentName }} <small>{{ row.description }}</small></span>
+          <span>{{ i18n.baht(row.amount) }}</span>
+        </a>
+      }
+
+      <p class="section-title">{{ i18n.t('rooms') }}</p>
+      @for (room of day.rooms; track room.roomId) {
+        <article class="card room">
+          <h2>{{ i18n.lang() === 'th' && room.nameTh ? room.nameTh : room.name }}</h2>
+          <p>{{ room.state === 'occupied' ? (room.guestName + ' · ' + i18n.t('until') + ' ' + i18n.dmy(room.until)) : i18n.t('free') }}</p>
+        </article>
+      }
+    } @else {
+      <p class="empty">{{ i18n.t('loading') }}</p>
+    }
+  `,
+})
+export class TodayPage {
+  readonly i18n = inject(I18n);
+  private readonly api = inject(Api);
+  readonly data = signal<Today | null>(null);
+  readonly message = signal<string | null>(null);
+
+  constructor() { void this.load(); }
+
+  async checkIn(bookingId: string): Promise<void> {
+    await this.api.post(`/api/checkin/${bookingId}`);
+    this.message.set(this.i18n.t('checkedIn'));
+    await this.load();
+  }
+
+  async accept(id: string): Promise<void> {
+    await this.api.post(`/api/privates/${id}/accept`);
+    await this.load();
+  }
+
+  async decline(id: string): Promise<void> {
+    await this.api.post(`/api/privates/${id}/decline`, { reason: '' });
+    await this.load();
+  }
+
+  private async load(): Promise<void> {
+    this.data.set(await this.api.get<Today>('/api/today'));
+  }
+}

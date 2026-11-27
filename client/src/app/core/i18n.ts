@@ -1,0 +1,170 @@
+import { Injectable, signal } from '@angular/core';
+
+type Lang = 'th' | 'en';
+
+const dict: Record<string, Record<Lang, string>> = {
+  camp: { th: 'ค่าย', en: 'Camp' },
+  today: { th: 'วันนี้', en: 'Today' },
+  checkin: { th: 'เช็คชื่อ', en: 'Check in' },
+  schedule: { th: 'ตาราง', en: 'Schedule' },
+  more: { th: 'เพิ่มเติม', en: 'More' },
+  book: { th: 'จอง', en: 'Book' },
+  myPass: { th: 'บัตรของฉัน', en: 'My pass' },
+  classes: { th: 'คลาส', en: 'Classes' },
+  packages: { th: 'แพ็กเกจ', en: 'Packages' },
+  stay: { th: 'ที่พัก', en: 'Stay' },
+  privates: { th: 'ส่วนตัว', en: 'Privates' },
+  spots: { th: 'ว่าง', en: 'left' },
+  full: { th: 'เต็มแล้ว', en: 'Full' },
+  yourName: { th: 'ชื่อ', en: 'Name' },
+  phone: { th: 'เบอร์โทร', en: 'Phone' },
+  line: { th: 'ไลน์', en: 'LINE' },
+  confirm: { th: 'ยืนยัน', en: 'Confirm' },
+  close: { th: 'ปิด', en: 'Close' },
+  paid: { th: 'จ่ายแล้ว', en: 'Paid' },
+  unpaid: { th: 'ค้างจ่าย', en: 'Unpaid' },
+  partial: { th: 'จ่ายบางส่วน', en: 'Part paid' },
+  cash: { th: 'เงินสด รับแล้ว', en: 'Paid cash' },
+  promptpay: { th: 'พร้อมเพย์ รับแล้ว', en: 'Paid PromptPay' },
+  slip: { th: 'แนบสลิป', en: 'Add slip' },
+  amount: { th: 'จำนวนเงิน', en: 'Amount' },
+  expiring: { th: 'ใกล้หมดอายุ', en: 'Expiring soon' },
+  revenue: { th: 'รายได้เดือนนี้', en: 'This month' },
+  occupied: { th: 'มีแขก', en: 'Occupied' },
+  free: { th: 'ว่าง', en: 'Free' },
+  until: { th: 'ถึง', en: 'until' },
+  walkIn: { th: 'เพิ่มคนเดินเข้า', en: 'Add walk-in' },
+  checkedIn: { th: 'เช็คชื่อแล้ว', en: 'Checked in' },
+  sessionsLeft: { th: 'เหลือ', en: 'left' },
+  accept: { th: 'รับ', en: 'Accept' },
+  decline: { th: 'ไม่รับ', en: 'Decline' },
+  week: { th: 'สัปดาห์', en: 'Week' },
+  day: { th: 'วัน', en: 'Day' },
+  students: { th: 'นักเรียน', en: 'Students' },
+  rooms: { th: 'ห้องพัก', en: 'Rooms' },
+  settings: { th: 'ตั้งค่าค่าย', en: 'Gym settings' },
+  logout: { th: 'ออกจากระบบ', en: 'Log out' },
+  login: { th: 'เข้าสู่ระบบ', en: 'Log in' },
+  staffLogin: { th: 'พนักงาน', en: 'Staff' },
+  email: { th: 'อีเมล', en: 'Email' },
+  password: { th: 'รหัสผ่าน', en: 'Password' },
+  notifications: { th: 'แจ้งเตือน', en: 'Alerts' },
+  save: { th: 'บันทึก', en: 'Save' },
+  saved: { th: 'บันทึกแล้ว', en: 'Saved' },
+  discount: { th: 'มีรหัสส่วนตัว', en: 'Private code' },
+  code: { th: 'รหัส', en: 'Code' },
+  room: { th: 'ห้อง', en: 'Room' },
+  checkInDate: { th: 'วันเข้า', en: 'Check in' },
+  checkOutDate: { th: 'วันออก', en: 'Check out' },
+  empty: { th: 'ยังไม่มีรายการ', en: 'Nothing here yet' },
+  loading: { th: 'กำลังโหลด', en: 'Loading' },
+  scan: { th: 'สแกนด้วยแอปธนาคาร', en: 'Scan with a banking app' },
+  seePass: { th: 'ดูบัตรของฉัน', en: 'See my pass' },
+  booked: { th: 'จองแล้ว', en: 'Booked' },
+  requestSent: { th: 'ส่งให้ครูแล้ว', en: 'Sent to the trainer' },
+  buy: { th: 'ซื้อ', en: 'Buy' },
+  request: { th: 'ขอเวลา', en: 'Request' },
+  includesRoom: { th: 'รวมห้องพัก', en: 'Includes a room' },
+  tier: { th: 'ราคาพิเศษ', en: 'Price tier' },
+  none: { th: 'ราคาปกติ', en: 'Public price' },
+  notes: { th: 'โน้ต', en: 'Notes' },
+  search: { th: 'ค้นชื่อหรือเบอร์', en: 'Name or phone' },
+  closed: { th: 'วันหยุด', en: 'Closed days' },
+  addClosed: { th: 'เพิ่มวันหยุด', en: 'Add a closed day' },
+  reason: { th: 'เหตุผล', en: 'Reason' },
+  promptPayId: { th: 'พร้อมเพย์', en: 'PromptPay' },
+  cancelHours: { th: 'ยกเลิกฟรีก่อนกี่ชั่วโมง', en: 'Free cancel, hours before' },
+  privatePrice: { th: 'ราคาคลาสส่วนตัว', en: 'Private session price' },
+  noShow: { th: 'ไม่มา', en: 'No-show' },
+  comingUp: { th: 'นัดถัดไป', en: 'Coming up' },
+  included: { th: 'รวมในแพ็กเกจ', en: 'Included' },
+  markPaid: { th: 'รับเงิน', en: 'Take payment' },
+  publicPrice: { th: 'ราคาหน้าเว็บ', en: 'Public price' },
+  hiddenPrice: { th: 'ราคาที่ไม่โชว์', en: 'Hidden price' },
+  open: { th: 'ว่าง', en: 'Open' },
+  'err.class_full': { th: 'คลาสนี้เต็มแล้ว', en: 'This class is full' },
+  'err.already_booked': { th: 'จองคลาสนี้ไว้แล้ว', en: 'Already booked' },
+  'err.room_taken': { th: 'ห้องนี้ไม่ว่างวันนั้น', en: 'That room is taken' },
+  'err.name_phone': { th: 'ใส่ชื่อและเบอร์โทร', en: 'Name and phone are required' },
+  'err.invalid_credentials': { th: 'อีเมลหรือรหัสผ่านไม่ถูก', en: 'Email or password is wrong' },
+  'err.gym_closed': { th: 'ค่ายปิดวันนั้น', en: 'The gym is closed that day' },
+  'err.slot_unavailable': { th: 'เวลานี้ถูกจองแล้ว', en: 'That time was just taken' },
+  'err.package_expired': { th: 'แพ็กเกจหมดอายุแล้ว', en: 'This pass has expired' },
+  'err.no_sessions_left': { th: 'ใช้ครบจำนวนครั้งแล้ว', en: 'No sessions left' },
+  'err.invalid_code': { th: 'รหัสนี้ใช้ไม่ได้', en: 'That code is not valid' },
+  'err.server_error': { th: 'มีบางอย่างผิดพลาด', en: 'Something went wrong' },
+  'st.Scheduled': { th: 'มีคลาส', en: 'Scheduled' },
+  'st.Requested': { th: 'รอครู', en: 'Requested' },
+  'st.Accepted': { th: 'ยืนยันแล้ว', en: 'Accepted' },
+  'st.Open': { th: 'ว่าง', en: 'Open' },
+  'st.Confirmed': { th: 'จองแล้ว', en: 'Confirmed' },
+  'st.Pending': { th: 'รอยืนยัน', en: 'Pending' },
+  'st.Completed': { th: 'เช็คชื่อแล้ว', en: 'Checked in' },
+  'st.Cancelled': { th: 'ยกเลิก', en: 'Cancelled' },
+  'tier.Public': { th: 'ราคาปกติ', en: 'Public' },
+  'tier.Local': { th: 'คนท้องถิ่น', en: 'Local' },
+};
+
+@Injectable({ providedIn: 'root' })
+export class I18n {
+  readonly lang = signal<Lang>((localStorage.getItem('camp-lang') as Lang) || 'th');
+
+  t(key: string): string {
+    const row = dict[key];
+    return row ? row[this.lang()] : key;
+  }
+
+  toggle(): void {
+    const next: Lang = this.lang() === 'th' ? 'en' : 'th';
+    this.lang.set(next);
+    localStorage.setItem('camp-lang', next);
+    document.documentElement.lang = next;
+  }
+
+  set(lang: string): void {
+    const next: Lang = lang === 'en' ? 'en' : 'th';
+    this.lang.set(next);
+    localStorage.setItem('camp-lang', next);
+  }
+
+  baht(value: number): string {
+    return new Intl.NumberFormat(this.lang() === 'th' ? 'th-TH' : 'en-GB', {
+      style: 'currency',
+      currency: 'THB',
+      maximumFractionDigits: 0,
+    }).format(value);
+  }
+
+  dmy(iso: string | null | undefined): string {
+    if (!iso) return '';
+    const [year, month, day] = iso.split('-');
+    return `${day}/${month}/${year}`;
+  }
+
+  weekday(iso: string): string {
+    const date = new Date(`${iso}T12:00:00+07:00`);
+    return new Intl.DateTimeFormat(this.lang() === 'th' ? 'th-TH' : 'en-GB', {
+      weekday: 'short',
+      timeZone: 'Asia/Bangkok',
+    }).format(date);
+  }
+
+  status(value: string): string {
+    const key = `st.${value}`;
+    const text = this.t(key);
+    return text === key ? value : text;
+  }
+
+  tier(name: string): string {
+    const key = `tier.${name}`;
+    const text = this.t(key);
+    return text === key ? name : text;
+  }
+
+  error(err: unknown): string {
+    const code = err instanceof Error ? err.message : 'server_error';
+    const key = `err.${code}`;
+    const text = this.t(key);
+    return text === key ? this.t('err.server_error') : text;
+  }
+}

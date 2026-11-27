@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/GymDesk.Api/GymDesk.Api.csproj" />
+    <Project Path="src/GymDesk.Application/GymDesk.Application.csproj" />
+    <Project Path="src/GymDesk.Domain/GymDesk.Domain.csproj" />
+    <Project Path="src/GymDesk.Infrastructure/GymDesk.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/GymDesk.Tests/GymDesk.Tests.csproj" />
+  </Folder>
+</Solution>

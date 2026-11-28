@@ -33,11 +33,13 @@ export class Api {
   }
 
   private send<T>(path: string, init: RequestInit = {}): Promise<T> {
+    const method = init.method ?? 'GET';
+    if (this.auth.token() === 'demo-view') return Promise.resolve(deskHandle(path, method, init.body, 'demo-view') as T);
     const headers: Record<string, string> = { ...(init.headers as Record<string, string> | undefined) };
     if (init.body) headers['Content-Type'] = 'application/json';
     const token = this.auth.token();
     if (token) headers['Authorization'] = `Bearer ${token}`;
-    return fetch(path, { ...init, headers }).then((response) => this.interpret(path, init.method ?? 'GET', init.body, response));
+    return fetch(path, { ...init, headers }).then((response) => this.interpret(path, method, init.body, response));
   }
 
   private async interpret<T>(path: string, method: string, rawBody: BodyInit | null | undefined, response: Response): Promise<T> {

@@ -1,7 +1,9 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Api } from '../core/api';
+import { Auth } from '../core/auth';
+import { beginDemo } from '../core/desk';
 import { I18n } from '../core/i18n';
 import { Qr } from '../ui/qr';
 
@@ -23,6 +25,12 @@ interface Checkout { passToken: string; amountDue: number; promptPayPayload: str
         <button class="lang" type="button" (click)="i18n.toggle()">{{ i18n.lang() === 'th' ? 'EN' : 'TH' }}</button>
       </div>
       @if (home(); as gym) {
+        <section class="card">
+          <p class="kicker">Demo</p>
+          <button class="btn ink" type="button" (click)="demo('owner')">{{ i18n.t('tryOwner') }}</button>
+          <button class="btn gold" type="button" (click)="demo('trainer')">{{ i18n.t('tryTrainer') }}</button>
+          <button class="btn" type="button" (click)="demo('student')">{{ i18n.t('tryStudent') }}</button>
+        </section>
         <section class="hero">
           <p class="kicker">{{ gym.gym.address }}</p>
           <h1>{{ gym.gym.name }}</h1>
@@ -130,6 +138,8 @@ interface Checkout { passToken: string; amountDue: number; promptPayPayload: str
 export class PublicPage {
   readonly i18n = inject(I18n);
   private readonly api = inject(Api);
+  private readonly auth = inject(Auth);
+  private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   slug = '';
   readonly home = signal<Home | null>(null);
@@ -181,6 +191,11 @@ export class PublicPage {
   sheetTitle(): string {
     if (this.pack()) return this.i18n.lang() === 'th' ? this.pack()!.nameTh : this.pack()!.name;
     return this.slotId ? this.i18n.t('privates') : this.i18n.t('book');
+  }
+
+  demo(role: 'owner' | 'trainer' | 'student'): void {
+    this.auth.set(beginDemo(role));
+    void this.router.navigateByUrl(role === 'student' ? '/app/me' : '/app/today');
   }
 
   beginClass(row: ClassRow): void { this.reset(); this.sheetKind = 'class'; this.classId = row.id; this.sheet.set(true); }

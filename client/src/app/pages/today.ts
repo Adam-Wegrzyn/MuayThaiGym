@@ -66,6 +66,9 @@ interface Today {
               <button class="btn ghost" type="button" (click)="decline(row.slotId)">{{ i18n.t('decline') }}</button>
             </div>
           }
+          @if (row.status === 'Requested' || row.status === 'Accepted') {
+            <button class="btn ghost" type="button" (click)="cancel(row.slotId)">{{ i18n.t('cancelSlot') }}</button>
+          }
         </article>
       }
 
@@ -118,6 +121,11 @@ export class TodayPage {
 
   async decline(id: string): Promise<void> {
     await this.api.post(`/api/privates/${id}/decline`, { reason: '' });
+    await this.load();
+  }
+
+  async cancel(id: string): Promise<void> {
+    await this.api.post(`/api/privates/${id}/cancel`, { reason: '' });
     await this.load();
   }
 

@@ -1,8 +1,6 @@
 const KEY = 'camp-desk-v2';
 
 interface User {
-  email: string;
-  password: string;
   role: string;
   name: string;
   studentId: string | null;
@@ -125,6 +123,7 @@ interface Db {
     durationDays: number | null;
     includesAccommodation: boolean;
     publicPrice: number;
+    localPrice: number;
     isActive: boolean;
     sortOrder: number;
   }[];
@@ -155,6 +154,7 @@ interface Db {
     email: string;
     defaultLanguage: string;
   };
+  demoRole: 'owner' | 'trainer' | 'student' | null;
 }
 
 function today(): string {
@@ -178,12 +178,12 @@ function id(prefix: string): string {
 function seed(): Db {
   const day = today();
   const packages = [
-    pack('p-drop', 'Drop-in', 'รายครั้ง', 'DropIn', 1, 1, false, 500, 1),
-    pack('p-10', '10 Sessions', '10 ครั้ง', 'Sessions', 10, 60, false, 4500, 2),
-    pack('p-week', '1 Week', '1 สัปดาห์', 'Weekly', null, 7, false, 3500, 3),
-    pack('p-month', '1 Month', '1 เดือน', 'Monthly', null, 30, false, 9000, 4),
-    pack('p-month-room', '1 Month + Room', '1 เดือน + ห้อง', 'Monthly', null, 30, true, 18000, 5),
-    pack('p-3', '3 Months', '3 เดือน', 'MultiMonth', null, 90, false, 24000, 6),
+    pack('p-drop', 'Drop-in', 'รายครั้ง', 'DropIn', 1, 1, false, 500, 350, 1),
+    pack('p-10', '10 Sessions', '10 ครั้ง', 'Sessions', 10, 60, false, 4500, 3200, 2),
+    pack('p-week', '1 Week', '1 สัปดาห์', 'Weekly', null, 7, false, 3500, 2500, 3),
+    pack('p-month', '1 Month', '1 เดือน', 'Monthly', null, 30, false, 9000, 6500, 4),
+    pack('p-month-room', '1 Month + Room', '1 เดือน + ห้อง', 'Monthly', null, 30, true, 18000, 14000, 5),
+    pack('p-3', '3 Months', '3 เดือน', 'MultiMonth', null, 90, false, 24000, 18000, 6),
   ];
   const rooms = [
     room('r1', 'Bungalow 1', 'บังกะโล 1', 'Private', 800, 4500, 12000),
@@ -196,13 +196,13 @@ function seed(): Db {
     const date = addDays(day, offset);
     const week = dow(date);
     if (week === 0) continue;
-    const morning = week === 2 || week === 4 || week === 6 ? 'ครูนอก' : 'ครูสมชาย';
+    const morning = week === 2 || week === 4 || week === 6 ? 'Trainer B' : 'Trainer A';
     sessions.push(session(date, '07:30', '08:30', 'Muay Thai Basics', 'มวยไทยพื้นฐาน', 16, morning));
-    sessions.push(session(date, '16:00', '17:30', 'All Levels', 'มวยไทยทั่วไป', 20, 'ครูอนันต์'));
-    if (week === 2 || week === 4 || week === 6) sessions.push(session(date, '09:00', '10:00', 'Clinch', 'คลินช์', 12, 'ครูนอก'));
+    sessions.push(session(date, '16:00', '17:30', 'All Levels', 'มวยไทยทั่วไป', 20, 'Trainer C'));
+    if (week === 2 || week === 4 || week === 6) sessions.push(session(date, '09:00', '10:00', 'Clinch', 'คลินช์', 12, 'Trainer B'));
   }
   const slots: Slot[] = [
-    { id: 'slot-open', date: day, start: '11:00', end: '12:00', trainerId: 't-somchai', trainerName: 'ครูสมชาย', status: 'Open', studentId: null, bookingId: null },
+    { id: 'slot-open', date: day, start: '11:00', end: '12:00', trainerId: 't-demo', trainerName: 'Trainer A', status: 'Open', studentId: null, bookingId: null },
   ];
   return {
     students: [],
@@ -214,9 +214,10 @@ function seed(): Db {
     slots,
     closed: [{ id: 'closed-father', date: `${day.slice(0, 4)}-12-05`, reason: 'วันพ่อ' }],
     notes: [],
-    tiers: [],
+    tiers: [{ id: 'tier-local', name: 'Local', nameTh: 'คนท้องถิ่น' }],
     packages,
     rooms,
+    demoRole: null,
     settings: {
       name: 'Muay Thai Gym', phone: '', lineId: '@muaythaigym', promptPayId: '', promptPayIdType: 'Mobile',
       cancellationNoticeHours: 24, noShowCountsAsUsed: true, lateCancelCountsAsUsed: true, privateSessionPrice: 800,
@@ -226,8 +227,105 @@ function seed(): Db {
   };
 }
 
-function pack(pid: string, name: string, nameTh: string, kind: string, sessionCount: number | null, durationDays: number | null, includesAccommodation: boolean, publicPrice: number, sortOrder: number) {
-  return { id: pid, name, nameTh, description: '', descriptionTh: '', kind, sessionCount, durationDays, includesAccommodation, publicPrice, isActive: true, sortOrder };
+function fillDemo(db: Db): void {
+  const day = today();
+  const local = 'tier-local';
+  const mali = student('s-mali', 'Mali Demo', '080-000-0001', '', '', local, id('token'));
+  const arun = student('s-arun', 'Arun Demo', '080-000-0002', '', '', local, id('token'));
+  const guest = student('s-guest', 'Guest Demo', '080-000-0003', '', '', null, id('token'));
+  const walker = student('s-walker', 'Walker Demo', '080-000-0004', '', '', null, id('token'));
+  const kian = student('s-kian', 'Kian Demo', '080-000-0005', '', '', null, id('token'));
+  db.students.push(mali, arun, guest, walker, kian);
+  const month = db.packages.find((row) => row.id === 'p-month');
+  const ten = db.packages.find((row) => row.id === 'p-10');
+  if (month) {
+    const pass = membership('s-mali', month, month.localPrice, addDays(day, -26), null, 'Paid', null);
+    pass.expiresOn = addDays(day, 4);
+    pass.sessionsTotal = 10;
+    pass.sessionsRemaining = 0;
+    const paid = charge('s-mali', null, pass.id, month.nameTh, month.localPrice, 'Local');
+    paid.status = 'Paid';
+    paid.promptPayPayload = null;
+    pass.paymentId = paid.id;
+    db.passes.push(pass);
+    db.payments.push(paid);
+  }
+  if (ten) {
+    const pass = membership('s-arun', ten, ten.localPrice, addDays(day, -10), 3, 'Paid', null);
+    db.passes.push(pass);
+  }
+  const morning = db.sessions.find((row) => row.date === day && row.start === '07:30');
+  const afternoon = db.sessions.find((row) => row.date === day && row.start === '16:00');
+  if (morning) {
+    const unpaid = book('s-guest', morning, null, 500, 'Unpaid', 'Class', false, 'demo');
+    const payment = charge('s-guest', unpaid.id, null, morning.nameTh, 500, 'Public');
+    unpaid.paymentId = payment.id;
+    db.bookings.push(unpaid);
+    db.payments.push(payment);
+    const done = book('s-walker', morning, null, 500, 'Paid', 'WalkIn', true, 'demo');
+    const paid = charge('s-walker', done.id, null, morning.nameTh, 500, 'Public');
+    paid.status = 'Paid';
+    paid.promptPayPayload = null;
+    done.paymentId = paid.id;
+    db.bookings.push(done);
+    db.payments.push(paid);
+  }
+  if (afternoon) {
+    const arunPass = db.passes.find((row) => row.studentId === 's-arun');
+    db.bookings.push(book('s-arun', afternoon, arunPass?.id ?? null, 0, 'Paid', 'Class', false, 'demo'));
+  }
+  db.stays.push({
+    id: 'stay-mali', roomId: 'r1', studentId: 's-mali', checkIn: addDays(day, -5), checkOut: addDays(day, 25), included: true, status: 'Reserved',
+  });
+  const requested: Slot = { id: 'slot-ask', date: day, start: '10:00', end: '11:00', trainerId: 't-demo', trainerName: 'Trainer A', status: 'Requested', studentId: 's-kian', bookingId: 'b-kian' };
+  const accepted: Slot = { id: 'slot-yes', date: day, start: '10:30', end: '11:30', trainerId: 't-demo', trainerName: 'Trainer A', status: 'Accepted', studentId: 's-arun', bookingId: 'b-arun-private' };
+  db.slots.push(requested, accepted);
+  db.bookings.push({
+    id: 'b-kian', studentId: 's-kian', kind: 'Private', sessionId: null, slotId: 'slot-ask', passId: null,
+    status: 'Pending', paymentStatus: 'Unpaid', amountDue: 800, amountPaid: 0, source: 'demo', checkedIn: false, paymentId: null, description: 'ส่วนตัว · Trainer A',
+  });
+  const kianPay = charge('s-kian', 'b-kian', null, 'ส่วนตัว · Trainer A', 800, 'Public');
+  db.payments.push(kianPay);
+  const kianBooking = db.bookings.find((row) => row.id === 'b-kian');
+  if (kianBooking) kianBooking.paymentId = kianPay.id;
+  db.bookings.push({
+    id: 'b-arun-private', studentId: 's-arun', kind: 'Private', sessionId: null, slotId: 'slot-yes', passId: null,
+    status: 'Confirmed', paymentStatus: 'Paid', amountDue: 0, amountPaid: 0, source: 'demo', checkedIn: false, paymentId: null, description: 'ส่วนตัว · Trainer A',
+  });
+}
+
+export function beginDemo(role: 'owner' | 'trainer' | 'student'): {
+  token: string; role: string; displayName: string; gymId: string; gymSlug: string; preferredLanguage: string; studentId: string | null; trainerId: string | null;
+} {
+  const db = seed();
+  db.demoRole = role;
+  fillDemo(db);
+  save(db);
+  const who = viewer(db);
+  return {
+    token: 'demo-view',
+    role: who.role,
+    displayName: who.name,
+    gymId: 'gym',
+    gymSlug: 'muay-thai-gym',
+    preferredLanguage: 'th',
+    studentId: who.studentId,
+    trainerId: who.trainerId,
+  };
+}
+
+export function resetDemo(): void {
+  localStorage.removeItem(KEY);
+}
+
+function viewer(db: Db): User {
+  if (db.demoRole === 'trainer') return { role: 'Trainer', name: 'Demo Trainer', studentId: null, trainerId: 't-demo' };
+  if (db.demoRole === 'student') return { role: 'Student', name: 'Mali Demo', studentId: 's-mali', trainerId: null };
+  return { role: 'Owner', name: 'Demo Owner', studentId: null, trainerId: null };
+}
+
+function pack(pid: string, name: string, nameTh: string, kind: string, sessionCount: number | null, durationDays: number | null, includesAccommodation: boolean, publicPrice: number, localPrice: number, sortOrder: number) {
+  return { id: pid, name, nameTh, description: '', descriptionTh: '', kind, sessionCount, durationDays, includesAccommodation, publicPrice, localPrice, isActive: true, sortOrder };
 }
 
 function room(rid: string, name: string, nameTh: string, type: string, night: number, week: number, month: number) {
@@ -260,7 +358,8 @@ function book(studentId: string, row: Session, passId: string | null, amount: nu
 }
 
 function charge(studentId: string, bookingId: string | null, passId: string | null, description: string, amount: number, tierName: string): Payment {
-  return { id: id('pay'), studentId, bookingId, passId, description, amount, status: 'Pending', method: 'Cash', promptPayPayload: null, hasSlip: false, tierName };
+  const paymentId = id('pay');
+  return { id: paymentId, studentId, bookingId, passId, description, amount, status: 'Pending', method: 'Cash', promptPayPayload: `DEMO-REF-${paymentId}`, hasSlip: false, tierName };
 }
 
 function load(): Db {
@@ -281,8 +380,9 @@ function fail(code: string): never {
   throw new Error(code);
 }
 
-function userFrom(_token: string | null): User | null {
-  return null;
+function userFrom(token: string | null, db: Db): User | null {
+  if (token !== 'demo-view' || !db.demoRole) return null;
+  return viewer(db);
 }
 
 function nameOf(db: Db, studentId: string): string {
@@ -376,7 +476,10 @@ function todayView(db: Db, who: User | null) {
     weekdayEn: new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: 'Asia/Bangkok' }).format(new Date()),
     gymClosed: db.closed.some((row) => row.date === day),
     monthRevenue: paid.reduce((sum, row) => sum + row.amount, 0),
-    revenueByTier: paid.length ? [{ tierName: 'Public', amount: paid.reduce((sum, row) => sum + row.amount, 0) }] : [],
+    revenueByTier: [...new Set(paid.map((row) => row.tierName || 'Public'))].map((tierName) => ({
+      tierName,
+      amount: paid.filter((row) => (row.tierName || 'Public') === tierName).reduce((sum, row) => sum + row.amount, 0),
+    })),
     classes: classes.map((row) => ({
       sessionId: row.id, name: row.name, nameTh: row.nameTh, startTime: row.start, endTime: row.end,
       booked: db.bookings.filter((item) => item.sessionId === row.id && item.status !== 'Cancelled').length,
@@ -411,7 +514,7 @@ export function deskHandle(path: string, method: string, rawBody: BodyInit | nul
   const db = load();
   const url = new URL(path, 'http://local');
   const body = typeof rawBody === 'string' && rawBody ? JSON.parse(rawBody) as Record<string, string> : {};
-  const who = userFrom(token);
+  const who = userFrom(token, db);
   const parts = url.pathname.split('/').filter(Boolean);
 
   if (method === 'POST' && url.pathname === '/api/auth/login') fail('invalid_credentials');
@@ -449,6 +552,7 @@ export function deskHandle(path: string, method: string, rawBody: BodyInit | nul
   if (method === 'POST' && url.pathname === '/api/bookings/privates') return requestPrivate(db, { ...body, studentId: who.studentId ?? '' });
   if (method === 'POST' && /\/api\/privates\/[^/]+\/accept$/.test(url.pathname)) return setSlot(db, parts[2], 'Accepted');
   if (method === 'POST' && /\/api\/privates\/[^/]+\/decline$/.test(url.pathname)) return setSlot(db, parts[2], 'Open');
+  if (method === 'POST' && /\/api\/privates\/[^/]+\/cancel$/.test(url.pathname)) return setSlot(db, parts[2], 'Cancelled');
   if (method === 'GET' && url.pathname.startsWith('/api/payments/')) return paymentView(db, parts[2]);
   if (method === 'POST' && url.pathname.endsWith('/mark-paid')) return markPaid(db, parts[2], body);
   if (method === 'POST' && url.pathname.endsWith('/slip')) {
@@ -487,7 +591,9 @@ export function deskHandle(path: string, method: string, rawBody: BodyInit | nul
   if (method === 'GET' && url.pathname === '/api/packages') {
     return db.packages.map((row) => ({
       ...row,
-      tierPrices: [],
+      tierPrices: who.role === 'Owner'
+        ? [{ priceTierId: 'tier-local', tierName: 'Local', mode: 'FixedPrice', amount: row.localPrice, resolvedPrice: row.localPrice }]
+        : [],
     }));
   }
   if (method === 'PUT' && url.pathname.startsWith('/api/packages/')) {
@@ -632,6 +738,9 @@ function setSlot(db: Db, slotId: string, status: string) {
   if (status === 'Accepted') {
     slot.status = 'Accepted';
     if (booking) booking.status = 'Confirmed';
+  } else if (status === 'Cancelled') {
+    slot.status = 'Cancelled';
+    if (booking) booking.status = 'Cancelled';
   } else {
     slot.status = 'Open';
     slot.studentId = null;

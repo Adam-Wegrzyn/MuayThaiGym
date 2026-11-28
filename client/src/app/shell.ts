@@ -1,6 +1,7 @@
 import { Component, inject } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { Auth } from './core/auth';
+import { beginDemo, resetDemo } from './core/desk';
 import { I18n } from './core/i18n';
 
 @Component({
@@ -13,6 +14,15 @@ import { I18n } from './core/i18n';
           <div class="brand">ค่าย <span>Camp</span></div>
           <button class="lang" type="button" (click)="i18n.toggle()">{{ i18n.lang() === 'th' ? 'EN' : 'TH' }}</button>
         </div>
+        @if (auth.token() === 'demo-view') {
+          <div class="banner">Demo – data stays on this phone</div>
+          <div class="row-btns">
+            <button class="btn ghost" type="button" (click)="demo('owner')">{{ i18n.t('tryOwner') }}</button>
+            <button class="btn ghost" type="button" (click)="demo('trainer')">{{ i18n.t('tryTrainer') }}</button>
+            <button class="btn ghost" type="button" (click)="demo('student')">{{ i18n.t('tryStudent') }}</button>
+          </div>
+          <button class="btn ghost" type="button" (click)="reset()">{{ i18n.t('resetDemo') }}</button>
+        }
         <router-outlet />
       </div>
       <nav class="nav">
@@ -34,4 +44,16 @@ import { I18n } from './core/i18n';
 export class Shell {
   readonly i18n = inject(I18n);
   readonly auth = inject(Auth);
+  private readonly router = inject(Router);
+
+  demo(role: 'owner' | 'trainer' | 'student'): void {
+    this.auth.set(beginDemo(role));
+    void this.router.navigateByUrl(role === 'student' ? '/app/me' : '/app/today');
+  }
+
+  reset(): void {
+    resetDemo();
+    this.auth.clear();
+    void this.router.navigateByUrl('/g/muay-thai-gym');
+  }
 }

@@ -66,6 +66,7 @@ interface Settings {
   imports: [FormsModule],
   template: `
     <h1>{{ i18n.t('settings') }}</h1>
+    <p class="kicker">{{ i18n.t('hiddenPrice') }} · Local</p>
     @if (form(); as row) {
       <label class="field">{{ i18n.t('promptPayId') }} <input [(ngModel)]="row.promptPayId" /></label>
       <label class="field">{{ i18n.t('privatePrice') }} <input type="number" [(ngModel)]="row.privateSessionPrice" /></label>

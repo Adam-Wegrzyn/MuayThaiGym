@@ -57,7 +57,8 @@ interface Pass { studentName: string; phone: string; packages: PassItem[]; upcom
             <h2>{{ i18n.baht(pay.amount) }}</h2>
             <p>{{ pay.description }}</p>
             <div class="qr"><app-qr [payload]="pay.promptPayPayload" /></div>
-            <p class="muted">{{ i18n.t('scan') }}</p>
+            <p class="muted">{{ pay.promptPayPayload.startsWith('DEMO-REF') ? i18n.t('demoRef') : i18n.t('scan') }}</p>
+            @if (pay.promptPayPayload.startsWith('DEMO-REF')) { <p>{{ pay.promptPayPayload }}</p> }
           </article>
         }
       }

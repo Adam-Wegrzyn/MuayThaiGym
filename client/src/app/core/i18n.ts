@@ -4,6 +4,12 @@ type Lang = 'th' | 'en';
 
 const dict: Record<string, Record<Lang, string>> = {
   camp: { th: 'ค่าย', en: 'Camp' },
+  tryOwner: { th: 'ลองเป็นเจ้าของ', en: 'Try as Owner' },
+  tryTrainer: { th: 'ลองเป็นครู', en: 'Try as Trainer' },
+  tryStudent: { th: 'ลองเป็นนักเรียน', en: 'Try as Student' },
+  resetDemo: { th: 'ล้างเดโม', en: 'Reset demo' },
+  demoRef: { th: 'รหัสเดโมของรายการนี้', en: 'Demo reference for this booking' },
+  cancelSlot: { th: 'ยกเลิก', en: 'Cancel' },
   today: { th: 'วันนี้', en: 'Today' },
   checkin: { th: 'เช็คชื่อ', en: 'Check in' },
   schedule: { th: 'ตาราง', en: 'Schedule' },

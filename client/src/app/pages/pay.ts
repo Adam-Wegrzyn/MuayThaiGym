@@ -21,7 +21,8 @@ interface Payment {
       <p class="muted">{{ i18n.t('paid') }} {{ i18n.baht(row.parentPaid) }} / {{ i18n.baht(row.parentDue) }}</p>
       @if (row.status === 'Pending' && row.promptPayPayload) {
         <div class="qr"><app-qr [payload]="row.promptPayPayload" /></div>
-        <p class="muted">{{ i18n.t('scan') }}</p>
+        <p class="muted">{{ row.promptPayPayload.startsWith('DEMO-REF') ? i18n.t('demoRef') : i18n.t('scan') }}</p>
+        @if (row.promptPayPayload.startsWith('DEMO-REF')) { <p>{{ row.promptPayPayload }}</p> }
       }
       @if (done()) { <div class="banner ok">{{ i18n.t('saved') }}</div> }
       @if (row.status === 'Pending') {

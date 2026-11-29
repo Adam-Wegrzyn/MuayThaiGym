@@ -66,6 +66,16 @@ public class TodayController(IDashboardService dashboard) : ControllerBase
 
 [ApiController]
 [Authorize(Policy = "Staff")]
+[Route("api/reports")]
+public class ReportsController(IDashboardService dashboard) : ControllerBase
+{
+    [HttpGet("month")]
+    public Task<MonthReportDto> Month([FromQuery] int year, [FromQuery] int month, CancellationToken ct) =>
+        dashboard.MonthAsync(year, month, ct);
+}
+
+[ApiController]
+[Authorize(Policy = "Staff")]
 [Route("api/schedule")]
 public class ScheduleController(IScheduleService schedule) : ControllerBase
 {

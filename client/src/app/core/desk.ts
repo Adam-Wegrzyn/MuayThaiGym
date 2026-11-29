@@ -59,12 +59,16 @@ interface Payment {
   bookingId: string | null;
   passId: string | null;
   description: string;
+  descriptionEn?: string;
   amount: number;
   status: string;
   method: string;
   promptPayPayload: string | null;
   hasSlip: boolean;
   tierName: string;
+  createdOn?: string;
+  paidOn?: string | null;
+  bucket?: string;
 }
 
 interface Stay {
@@ -161,6 +165,20 @@ function today(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date());
 }
 
+function dayOfMonth(day: number): string {
+  const iso = today();
+  const [year, month] = iso.split('-').map(Number);
+  const last = new Date(year, month, 0).getDate();
+  return `${iso.slice(0, 8)}${String(Math.min(day, last)).padStart(2, '0')}`;
+}
+
+function lastMonthDay(day: number): string {
+  const [year, month] = today().split('-').map(Number);
+  const previous = month === 1 ? { year: year - 1, month: 12 } : { year, month: month - 1 };
+  const last = new Date(previous.year, previous.month, 0).getDate();
+  return `${previous.year}-${String(previous.month).padStart(2, '0')}-${String(Math.min(day, last)).padStart(2, '0')}`;
+}
+
 function addDays(iso: string, days: number): string {
   const date = new Date(`${iso}T12:00:00+07:00`);
   date.setDate(date.getDate() + days);
@@ -243,29 +261,32 @@ function fillDemo(db: Db): void {
     pass.expiresOn = addDays(day, 4);
     pass.sessionsTotal = 10;
     pass.sessionsRemaining = 0;
-    const paid = charge('s-mali', null, pass.id, month.nameTh, month.localPrice, 'Local');
-    paid.status = 'Paid';
-    paid.promptPayPayload = null;
+    const paid = charge('s-mali', null, pass.id, month.nameTh, month.localPrice, 'Local', 'package', month.name);
+    settle(paid, pass.startsOn, 'Cash');
     pass.paymentId = paid.id;
     db.passes.push(pass);
     db.payments.push(paid);
   }
   if (ten) {
-    const pass = membership('s-arun', ten, ten.localPrice, addDays(day, -10), 3, 'Paid', null);
+    const started = addDays(day, -10);
+    const pass = membership('s-arun', ten, ten.localPrice, started, 3, 'Paid', null);
+    const paid = charge('s-arun', null, pass.id, ten.nameTh, ten.localPrice, 'Local', 'package', ten.name);
+    settle(paid, started, 'PromptPay');
+    pass.paymentId = paid.id;
     db.passes.push(pass);
+    db.payments.push(paid);
   }
   const morning = db.sessions.find((row) => row.date === day && row.start === '07:30');
   const afternoon = db.sessions.find((row) => row.date === day && row.start === '16:00');
   if (morning) {
     const unpaid = book('s-guest', morning, null, 500, 'Unpaid', 'Class', false, 'demo');
-    const payment = charge('s-guest', unpaid.id, null, morning.nameTh, 500, 'Public');
+    const payment = charge('s-guest', unpaid.id, null, morning.nameTh, 500, 'Public', 'dropin', morning.name);
     unpaid.paymentId = payment.id;
     db.bookings.push(unpaid);
     db.payments.push(payment);
     const done = book('s-walker', morning, null, 500, 'Paid', 'WalkIn', true, 'demo');
-    const paid = charge('s-walker', done.id, null, morning.nameTh, 500, 'Public');
-    paid.status = 'Paid';
-    paid.promptPayPayload = null;
+    const paid = charge('s-walker', done.id, null, morning.nameTh, 500, 'Public', 'dropin', morning.name);
+    settle(paid, day, 'Cash');
     done.paymentId = paid.id;
     db.bookings.push(done);
     db.payments.push(paid);
@@ -284,8 +305,18 @@ function fillDemo(db: Db): void {
     id: 'b-kian', studentId: 's-kian', kind: 'Private', sessionId: null, slotId: 'slot-ask', passId: null,
     status: 'Pending', paymentStatus: 'Unpaid', amountDue: 800, amountPaid: 0, source: 'demo', checkedIn: false, paymentId: null, description: 'ส่วนตัว · Trainer A',
   });
-  const kianPay = charge('s-kian', 'b-kian', null, 'ส่วนตัว · Trainer A', 800, 'Public');
+  const kianPay = charge('s-kian', 'b-kian', null, 'ส่วนตัว · Trainer A', 800, 'Public', 'private', 'Private · Trainer A');
   db.payments.push(kianPay);
+  const early = dayOfMonth(3);
+  if (early < day) income(db, 's-walker', 'รายครั้ง', 'Drop-in', 500, 'Public', 'dropin', early, 'Cash');
+  const mid = dayOfMonth(9);
+  if (mid < day) income(db, 's-kian', 'ส่วนตัว', 'Private', 800, 'Public', 'private', mid, 'PromptPay');
+  const roomDay = dayOfMonth(14);
+  if (roomDay < day) income(db, 's-guest', 'เตียงหอพัก', 'Dorm Bed', 1500, 'Public', 'room', roomDay, 'Cash');
+  const late = dayOfMonth(24);
+  if (late < day) income(db, 's-mali', '1 สัปดาห์', '1 Week', 2500, 'Local', 'package', late, 'Cash');
+  income(db, 's-arun', '1 เดือน', '1 Month', 9000, 'Public', 'package', lastMonthDay(12), 'PromptPay');
+  income(db, 's-walker', 'รายครั้ง', 'Drop-in', 500, 'Public', 'dropin', lastMonthDay(20), 'Cash');
   const kianBooking = db.bookings.find((row) => row.id === 'b-kian');
   if (kianBooking) kianBooking.paymentId = kianPay.id;
   db.bookings.push({
@@ -357,9 +388,27 @@ function book(studentId: string, row: Session, passId: string | null, amount: nu
   };
 }
 
-function charge(studentId: string, bookingId: string | null, passId: string | null, description: string, amount: number, tierName: string): Payment {
+function charge(studentId: string, bookingId: string | null, passId: string | null, description: string, amount: number, tierName: string, bucket = 'package', descriptionEn = ''): Payment {
   const paymentId = id('pay');
-  return { id: paymentId, studentId, bookingId, passId, description, amount, status: 'Pending', method: 'Cash', promptPayPayload: `DEMO-REF-${paymentId}`, hasSlip: false, tierName };
+  return {
+    id: paymentId, studentId, bookingId, passId, description, descriptionEn: descriptionEn || description, amount,
+    status: 'Pending', method: 'Cash', promptPayPayload: `DEMO-REF-${paymentId}`, hasSlip: false, tierName,
+    createdOn: today(), paidOn: null, bucket,
+  };
+}
+
+function settle(payment: Payment, when: string, method: string): void {
+  payment.status = 'Paid';
+  payment.method = method;
+  payment.createdOn = when;
+  payment.paidOn = when;
+  payment.promptPayPayload = null;
+}
+
+function income(db: Db, studentId: string, descriptionTh: string, descriptionEn: string, amount: number, tier: string, bucket: string, when: string, method: string): void {
+  const payment = charge(studentId, null, null, descriptionTh, amount, tier, bucket, descriptionEn);
+  settle(payment, when, method);
+  db.payments.push(payment);
 }
 
 function load(): Db {
@@ -465,11 +514,113 @@ function passView(db: Db, person: Student) {
   };
 }
 
+function pastOrToday(day: number): string {
+  const iso = dayOfMonth(day);
+  return iso <= today() ? iso : today();
+}
+
+function inferBucket(db: Db, payment: Payment): string {
+  const booking = db.bookings.find((row) => row.id === payment.bookingId);
+  if (booking?.kind === 'Private') return 'private';
+  const pass = db.passes.find((row) => row.id === payment.passId);
+  if (pass?.kind === 'DropIn') return 'dropin';
+  if (pass) return 'package';
+  if (booking) return 'dropin';
+  return 'package';
+}
+
+function ensureMoney(db: Db): void {
+  const slots = [2, 5, 9, 14, 18, 23];
+  let index = 0;
+  let changed = false;
+  for (const payment of db.payments) {
+    if (!payment.createdOn) {
+      payment.createdOn = pastOrToday(slots[index % slots.length]);
+      index += 1;
+      changed = true;
+    }
+    if (payment.status === 'Paid' && !payment.paidOn) {
+      payment.paidOn = payment.createdOn;
+      changed = true;
+    }
+    if (!payment.bucket) {
+      payment.bucket = inferBucket(db, payment);
+      changed = true;
+    }
+    if (!payment.descriptionEn) {
+      payment.descriptionEn = payment.description;
+      changed = true;
+    }
+  }
+  if (changed) save(db);
+}
+
+function monthReport(db: Db, year: number, month: number) {
+  ensureMoney(db);
+  const [nowYear, nowMonth] = today().split('-').map(Number);
+  if (!year || !month || month < 1 || month > 12 || year > nowYear || (year === nowYear && month > nowMonth)) {
+    year = nowYear;
+    month = nowMonth;
+  }
+  const prefix = `${year}-${String(month).padStart(2, '0')}`;
+  const last = new Date(year, month, 0).getDate();
+  const inMonth = (iso?: string | null) => !!iso && iso.startsWith(prefix);
+  const receivedRows = db.payments.filter((row) => row.status === 'Paid' && inMonth(row.paidOn));
+  const openRows = db.payments.filter((row) => row.status === 'Pending' && row.amount > 0 && inMonth(row.createdOn));
+  const weeks = [];
+  for (let start = 1; start <= last; start += 7) {
+    const end = Math.min(start + 6, last);
+    const amount = receivedRows.filter((row) => {
+      const day = Number((row.paidOn ?? '').slice(8, 10));
+      return day >= start && day <= end;
+    }).reduce((sum, row) => sum + row.amount, 0);
+    weeks.push({ from: start, to: end, amount });
+  }
+  const products = ['package', 'dropin', 'private', 'room'].map((key) => ({
+    key,
+    amount: receivedRows.filter((row) => (row.bucket || 'package') === key).reduce((sum, row) => sum + row.amount, 0),
+  }));
+  const tierNames = [...new Set(receivedRows.map((row) => row.tierName || 'Public'))];
+  const tiers = tierNames.map((tierName) => ({
+    tierName,
+    amount: receivedRows.filter((row) => (row.tierName || 'Public') === tierName).reduce((sum, row) => sum + row.amount, 0),
+  })).sort((a, b) => b.amount - a.amount);
+  const methods = ['Cash', 'PromptPay'].map((key) => ({
+    key,
+    amount: receivedRows.filter((row) => row.method === key).reduce((sum, row) => sum + row.amount, 0),
+  }));
+  const payments = [...receivedRows, ...openRows].map((row) => ({
+    paymentId: row.id,
+    studentId: row.studentId,
+    studentName: nameOf(db, row.studentId),
+    description: row.descriptionEn || row.description,
+    descriptionTh: row.description,
+    amount: row.amount,
+    status: row.status,
+    method: row.method,
+    bucket: row.bucket || 'package',
+    tierName: row.tierName || 'Public',
+    date: row.status === 'Paid' ? row.paidOn ?? '' : row.createdOn ?? '',
+  })).sort((a, b) => b.date.localeCompare(a.date));
+  return {
+    year,
+    month,
+    received: receivedRows.reduce((sum, row) => sum + row.amount, 0),
+    open: openRows.reduce((sum, row) => sum + row.amount, 0),
+    weeks,
+    products,
+    tiers,
+    methods,
+    payments,
+  };
+}
+
 function todayView(db: Db, who: User | null) {
+  ensureMoney(db);
   const day = today();
   const classes = db.sessions.filter((row) => row.date === day && row.status === 'Scheduled');
   const privates = db.slots.filter((row) => row.date === day && (!who?.trainerId || row.trainerId === who.trainerId));
-  const paid = db.payments.filter((row) => row.status === 'Paid');
+  const paid = db.payments.filter((row) => row.status === 'Paid' && (row.paidOn ?? '').startsWith(day.slice(0, 7)));
   return {
     date: day,
     dateLabel: day.split('-').reverse().join('/'),
@@ -536,6 +687,10 @@ export function deskHandle(path: string, method: string, rawBody: BodyInit | nul
 
   if (!who) fail('forbidden');
   if (method === 'GET' && url.pathname === '/api/today') return todayView(db, who);
+  if (method === 'GET' && url.pathname === '/api/reports/month') {
+    if (who.role !== 'Owner') fail('forbidden');
+    return monthReport(db, Number(url.searchParams.get('year')), Number(url.searchParams.get('month')));
+  }
   if (method === 'GET' && url.pathname === '/api/me/pass') {
     const person = db.students.find((row) => row.id === who.studentId);
     if (!person) fail('forbidden');
@@ -661,7 +816,7 @@ function bookClass(db: Db, body: Record<string, string>) {
   const booking = book(person.id, row, covered?.id ?? null, amount, amount === 0 ? 'Paid' : 'Unpaid', 'Class', false, body['source'] ?? '');
   let payment: Payment | null = null;
   if (amount > 0) {
-    payment = charge(person.id, booking.id, null, row.nameTh, amount, person.priceTierId ? 'Local' : 'Public');
+    payment = charge(person.id, booking.id, null, row.nameTh, amount, person.priceTierId ? 'Local' : 'Public', 'dropin', row.name);
     booking.paymentId = payment.id;
     db.payments.push(payment);
   }
@@ -676,7 +831,7 @@ function requestPrivate(db: Db, body: Record<string, string>) {
   const person = body['studentId']
     ? db.students.find((item) => item.id === body['studentId']) ?? fail('not_found')
     : ensureStudent(db, body['displayName'], body['phone'], body['lineId']);
-  const payment = charge(person.id, null, null, `ส่วนตัว · ${slot.trainerName}`, 800, 'Public');
+  const payment = charge(person.id, null, null, `ส่วนตัว · ${slot.trainerName}`, 800, 'Public', 'private', `Private · ${slot.trainerName}`);
   const booking: Booking = {
     id: id('b'), studentId: person.id, kind: 'Private', sessionId: null, slotId: slot.id, passId: null, status: 'Pending',
     paymentStatus: 'Unpaid', amountDue: 800, amountPaid: 0, source: body['source'] ?? null, checkedIn: false, paymentId: payment.id, description: payment.description,
@@ -703,7 +858,7 @@ function buyPackage(db: Db, body: Record<string, string>) {
     db.stays.push({ id: id('stay'), roomId: body['roomId'], studentId: person.id, checkIn: body['checkIn'], checkOut: body['checkOut'], included: true, status: 'Reserved' });
   }
   const membershipRow = membership(person.id, item, price, body['checkIn'] || today(), null, 'Unpaid', body['source'] ?? null);
-  const payment = charge(person.id, null, membershipRow.id, item.nameTh, price, 'Public');
+  const payment = charge(person.id, null, membershipRow.id, item.nameTh, price, 'Public', item.kind === 'DropIn' ? 'dropin' : 'package', item.name);
   membershipRow.paymentId = payment.id;
   db.passes.push(membershipRow);
   db.payments.push(payment);
@@ -775,6 +930,8 @@ function markPaid(db: Db, paymentId: string, body: Record<string, string>) {
   payment.status = 'Paid';
   payment.method = body['method'] || 'Cash';
   payment.amount = amount;
+  payment.paidOn = today();
+  if (!payment.createdOn) payment.createdOn = today();
   const booking = db.bookings.find((row) => row.id === payment.bookingId);
   if (booking) {
     booking.amountPaid += amount;

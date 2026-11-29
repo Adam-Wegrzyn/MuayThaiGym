@@ -6,6 +6,25 @@ using GymDesk.Domain.Rules;
 
 namespace GymDesk.Tests;
 
+public class MonthBucketTests
+{
+    [Fact]
+    public void November_2026_splits_into_five_weeks()
+    {
+        var weeks = MonthBuckets.Weeks(2026, 11);
+        Assert.Equal([(1, 7), (8, 14), (15, 21), (22, 28), (29, 30)], weeks);
+    }
+
+    [Theory]
+    [InlineData(true, false, null, false, "room")]
+    [InlineData(false, true, null, false, "private")]
+    [InlineData(false, false, PackageKind.DropIn, false, "dropin")]
+    [InlineData(false, false, PackageKind.Monthly, false, "package")]
+    [InlineData(false, false, null, true, "dropin")]
+    public void Income_bucket_follows_what_was_sold(bool roomOnly, bool isPrivate, PackageKind? kind, bool classBooking, string bucket) =>
+        Assert.Equal(bucket, MonthBuckets.IncomeBucket(roomOnly, isPrivate, kind, classBooking));
+}
+
 public class CapacityTests
 {
     [Theory]

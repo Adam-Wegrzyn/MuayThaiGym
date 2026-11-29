@@ -223,6 +223,34 @@ public record RoomDayDto(
     string? GuestName,
     string? Until);
 
+public record MonthWeekDto(int From, int To, decimal Amount);
+
+public record MonthSliceDto(string Key, decimal Amount);
+
+public record MonthPaymentDto(
+    Guid PaymentId,
+    Guid? StudentId,
+    string StudentName,
+    string Description,
+    string DescriptionTh,
+    decimal Amount,
+    string Status,
+    string Method,
+    string Bucket,
+    string TierName,
+    string Date);
+
+public record MonthReportDto(
+    int Year,
+    int Month,
+    decimal Received,
+    decimal Open,
+    List<MonthWeekDto> Weeks,
+    List<MonthSliceDto> Products,
+    List<TierRevenueDto> Tiers,
+    List<MonthSliceDto> Methods,
+    List<MonthPaymentDto> Payments);
+
 public record TodayDto(
     string Date,
     string DateLabel,
@@ -637,6 +665,7 @@ public interface ICheckInService
 public interface IDashboardService
 {
     Task<TodayDto> TodayAsync(CancellationToken ct);
+    Task<MonthReportDto> MonthAsync(int year, int month, CancellationToken ct);
 }
 
 public interface IPassService

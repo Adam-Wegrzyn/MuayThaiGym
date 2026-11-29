@@ -1,6 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Api } from '../core/api';
+import { Auth } from '../core/auth';
 import { I18n } from '../core/i18n';
 
 interface Roster { bookingId: string; name: string; checkedIn: boolean; paymentStatus: string; amountDue: number; sessionsRemaining: number | null; }
@@ -33,6 +34,7 @@ interface Today {
             <span class="pill">{{ i18n.tier(tier.tierName) }} {{ i18n.baht(tier.amount) }}</span>
           }
         </div>
+        @if (auth.role() === 'Owner') { <a class="linkish" routerLink="/app/month">{{ i18n.t('seeMonth') }}</a> }
       </article>
 
       @for (row of day.classes; track row.sessionId) {
@@ -102,6 +104,7 @@ interface Today {
 })
 export class TodayPage {
   readonly i18n = inject(I18n);
+  readonly auth = inject(Auth);
   private readonly api = inject(Api);
   readonly data = signal<Today | null>(null);
   readonly message = signal<string | null>(null);

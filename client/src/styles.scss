@@ -69,6 +69,7 @@ h2 { font-size: 20px; margin: 0; }
   font-weight: 600;
 }
 .seg button.on, .chip.on { background: var(--ink); color: #fffaf3; border-color: var(--ink); }
+.chip:disabled { opacity: 0.4; }
 
 .card {
   background: var(--paper);
@@ -194,6 +195,10 @@ h2 { font-size: 20px; margin: 0; }
 .tick { color: var(--green); font-size: 22px; }
 
 .money { font-size: 28px; font-weight: 700; letter-spacing: -0.03em; }
+.bar { display: grid; grid-template-columns: 92px 1fr auto; gap: 8px; align-items: center; margin-top: 10px; font-size: 14px; font-weight: 650; }
+.bar-track { height: 10px; border-radius: 99px; background: #f3e7d6; overflow: hidden; }
+.bar-fill { display: block; height: 100%; background: var(--red); border-radius: 99px; }
+.due { color: var(--amber); }
 .pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .pill {
   background: #f3e7d6;

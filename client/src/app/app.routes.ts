@@ -9,6 +9,7 @@ import { PayPage } from './pages/pay';
 import { RoomsPage, StudentPage, StudentsPage } from './pages/people';
 import { PublicPage } from './pages/public';
 import { SchedulePage } from './pages/schedule';
+import { MonthPage } from './pages/month';
 import { TodayPage } from './pages/today';
 import { Shell } from './shell';
 
@@ -24,6 +25,7 @@ export const routes: Routes = [
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'today' },
       { path: 'today', component: TodayPage, canActivate: [staffGuard] },
+      { path: 'month', component: MonthPage, canActivate: [ownerGuard] },
       { path: 'checkin', component: CheckinPage, canActivate: [staffGuard] },
       { path: 'schedule', component: SchedulePage, canActivate: [staffGuard] },
       { path: 'more', component: MorePage, canActivate: [staffGuard] },

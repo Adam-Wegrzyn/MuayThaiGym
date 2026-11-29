@@ -15,6 +15,7 @@ import { I18n } from '../core/i18n';
     <a class="person" routerLink="/app/packages">{{ i18n.t('packages') }}</a>
     <a class="person" routerLink="/app/rooms">{{ i18n.t('rooms') }}</a>
     <a class="person" routerLink="/app/notifications">{{ i18n.t('notifications') }}</a>
+    @if (auth.role() === 'Owner') { <a class="person" routerLink="/app/month">{{ i18n.t('month') }}</a> }
     @if (auth.role() === 'Owner') { <a class="person" routerLink="/app/settings">{{ i18n.t('settings') }}</a> }
     <button class="btn ghost" type="button" (click)="logout()">{{ i18n.t('logout') }}</button>
   `,

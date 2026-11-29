@@ -123,6 +123,103 @@ public sealed class DashboardService(GymOps ops, ScheduleService schedule) : IDa
             unpaid,
             rooms);
     }
+
+    public async Task<MonthReportDto> MonthAsync(int year, int month, CancellationToken ct)
+    {
+        ops.RequireOwner();
+        var gym = await ops.RequireGymAsync(ct);
+        var today = GymClock.Today(gym.TimeZoneId);
+        if (year < 2000 || month is < 1 or > 12 || year > today.Year || (year == today.Year && month > today.Month))
+        {
+            year = today.Year;
+            month = today.Month;
+        }
+
+        var start = new DateOnly(year, month, 1);
+        var from = GymClock.LocalDayStartUtc(start, gym.TimeZoneId);
+        var to = GymClock.LocalDayStartUtc(start.AddMonths(1), gym.TimeZoneId);
+        var payments = await ops.Db.Payments.Where(p => p.GymId == gym.Id && p.Amount > 0
+            && p.Status != PaymentRecordStatus.Refunded && p.Status != PaymentRecordStatus.Failed
+            && ((p.Status == PaymentRecordStatus.Paid && p.PaidAtUtc >= from && p.PaidAtUtc < to)
+                || (p.Status == PaymentRecordStatus.Pending && p.CreatedAtUtc >= from && p.CreatedAtUtc < to)))
+            .ToListAsync(ct);
+
+        var packageIds = payments.Where(p => p.StudentPackageId != null).Select(p => p.StudentPackageId!.Value).Distinct().ToList();
+        var packages = await ops.Db.StudentPackages.Where(p => packageIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, ct);
+        var bookingIds = payments.Where(p => p.BookingId != null).Select(p => p.BookingId!.Value).Distinct().ToList();
+        var bookings = await ops.Db.Bookings.Where(b => bookingIds.Contains(b.Id)).ToDictionaryAsync(b => b.Id, ct);
+        var roomBookingIds = payments.Where(p => p.RoomBookingId != null).Select(p => p.RoomBookingId!.Value).Distinct().ToList();
+        var roomBookings = await ops.Db.RoomBookings.Where(r => roomBookingIds.Contains(r.Id)).ToDictionaryAsync(r => r.Id, ct);
+        var roomIds = roomBookings.Values.Select(r => r.RoomId).Distinct().ToList();
+        var rooms = await ops.Db.Rooms.Where(r => roomIds.Contains(r.Id)).ToDictionaryAsync(r => r.Id, ct);
+        var studentIds = payments.Where(p => p.StudentId != null).Select(p => p.StudentId!.Value).Distinct().ToList();
+        var students = await ops.Db.Students.Where(s => studentIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.DisplayName, ct);
+
+        DateOnly LocalDay(DateTime utc) => GymClock.ToLocal(utc, gym.TimeZoneId).Date;
+        string BucketOf(Payment payment)
+        {
+            var roomOnly = payment.RoomBookingId is not null && payment.StudentPackageId is null;
+            var isPrivate = payment.BookingId is Guid bookingId && bookings.TryGetValue(bookingId, out var booking) && booking.Kind == BookingKind.Private;
+            PackageKind? kind = payment.StudentPackageId is Guid packageId && packages.TryGetValue(packageId, out var package) ? package.PackageKind : null;
+            var classBooking = payment.BookingId is Guid id && bookings.TryGetValue(id, out var row) && row.Kind is BookingKind.Class or BookingKind.WalkIn;
+            return MonthBuckets.IncomeBucket(roomOnly, isPrivate, kind, classBooking);
+        }
+
+        var received = payments.Where(p => p.Status == PaymentRecordStatus.Paid).ToList();
+        var open = payments.Where(p => p.Status == PaymentRecordStatus.Pending).ToList();
+        var weeks = MonthBuckets.Weeks(year, month).Select(range => new MonthWeekDto(
+            range.From,
+            range.To,
+            received.Where(p => p.PaidAtUtc is DateTime paidAt && LocalDay(paidAt).Day >= range.From && LocalDay(paidAt).Day <= range.To).Sum(p => p.Amount))).ToList();
+        var products = new[] { "package", "dropin", "private", "room" }
+            .Select(key => new MonthSliceDto(key, received.Where(p => BucketOf(p) == key).Sum(p => p.Amount))).ToList();
+        var tiers = received.GroupBy(p => string.IsNullOrWhiteSpace(p.TierName) ? "Public" : p.TierName)
+            .Select(group => new TierRevenueDto(group.Key, group.Sum(p => p.Amount)))
+            .OrderByDescending(row => row.Amount).ToList();
+        var methods = new[] { PaymentMethod.Cash, PaymentMethod.PromptPay, PaymentMethod.Gateway }
+            .Select(method => new MonthSliceDto(method.ToString(), received.Where(p => p.Method == method).Sum(p => p.Amount)))
+            .Where(row => row.Key != PaymentMethod.Gateway.ToString() || row.Amount > 0).ToList();
+
+        var rows = payments.Select(payment =>
+        {
+            var bucket = BucketOf(payment);
+            var description = payment.Description ?? "";
+            var descriptionTh = description;
+            if (payment.StudentPackageId is Guid packageId && packages.TryGetValue(packageId, out var package))
+            {
+                description = package.PackageName;
+                descriptionTh = package.PackageNameTh;
+            }
+            else if (payment.RoomBookingId is Guid roomBookingId && roomBookings.TryGetValue(roomBookingId, out var stay) && rooms.TryGetValue(stay.RoomId, out var room))
+            {
+                description = room.Name;
+                descriptionTh = string.IsNullOrWhiteSpace(room.NameTh) ? room.Name : room.NameTh;
+            }
+            else if (bucket == "private")
+            {
+                description = "Private";
+                descriptionTh = "ส่วนตัว";
+            }
+
+            var when = payment.Status == PaymentRecordStatus.Paid && payment.PaidAtUtc is DateTime paidAt
+                ? LocalDay(paidAt)
+                : LocalDay(payment.CreatedAtUtc);
+            return new MonthPaymentDto(
+                payment.Id,
+                payment.StudentId,
+                payment.StudentId is Guid studentId ? students.GetValueOrDefault(studentId, "—") : "—",
+                description,
+                descriptionTh,
+                payment.Amount,
+                payment.Status.ToString(),
+                payment.Method.ToString(),
+                bucket,
+                string.IsNullOrWhiteSpace(payment.TierName) ? "Public" : payment.TierName,
+                GymClock.DateText(when));
+        }).OrderByDescending(row => row.Date).ThenBy(row => row.StudentName).ToList();
+
+        return new MonthReportDto(year, month, received.Sum(p => p.Amount), open.Sum(p => p.Amount), weeks, products, tiers, methods, rows);
+    }
 }
 
 public sealed class CheckInService(GymOps ops) : ICheckInService

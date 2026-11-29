@@ -24,18 +24,19 @@ interface Checkout { passToken: string; amountDue: number; promptPayPayload: str
         <div class="brand">ค่าย <span>Camp</span></div>
         <button class="lang" type="button" (click)="i18n.toggle()">{{ i18n.lang() === 'th' ? 'EN' : 'TH' }}</button>
       </div>
+      <section class="card">
+        <p class="kicker">Demo</p>
+        <button class="btn ink" type="button" (click)="demo('owner')">{{ i18n.t('tryOwner') }}</button>
+        <button class="btn gold" type="button" (click)="demo('trainer')">{{ i18n.t('tryTrainer') }}</button>
+        <button class="btn" type="button" (click)="demo('student')">{{ i18n.t('tryStudent') }}</button>
+      </section>
+      @if (error() && !home()) { <div class="banner">{{ error() }}</div> }
       @if (home(); as gym) {
-        <section class="card">
-          <p class="kicker">Demo</p>
-          <button class="btn ink" type="button" (click)="demo('owner')">{{ i18n.t('tryOwner') }}</button>
-          <button class="btn gold" type="button" (click)="demo('trainer')">{{ i18n.t('tryTrainer') }}</button>
-          <button class="btn" type="button" (click)="demo('student')">{{ i18n.t('tryStudent') }}</button>
-        </section>
         <section class="hero">
-          <p class="kicker">{{ gym.gym.address }}</p>
-          <h1>{{ gym.gym.name }}</h1>
-          <p>{{ i18n.lang() === 'th' ? gym.gym.taglineTh : gym.gym.taglineEn }}</p>
-          <p class="kicker">LINE {{ gym.gym.lineId }} · {{ gym.gym.phone }}</p>
+          <p class="kicker">{{ gym.gym?.address }}</p>
+          <h1>{{ gym.gym?.name }}</h1>
+          <p>{{ i18n.lang() === 'th' ? gym.gym?.taglineTh : gym.gym?.taglineEn }}</p>
+          <p class="kicker">LINE {{ gym.gym?.lineId }} · {{ gym.gym?.phone }}</p>
         </section>
         <div class="seg">
           <button type="button" [class.on]="tab() === 'classes'" (click)="tab.set('classes')">{{ i18n.t('classes') }}</button>
@@ -259,6 +260,11 @@ export class PublicPage {
   private async load(): Promise<void> {
     try {
       const home = await this.api.get<Home>(`/api/public/${this.slug}`);
+      if (!home?.gym?.name) {
+        this.home.set(null);
+        this.error.set(this.i18n.t('err.server_error'));
+        return;
+      }
       this.home.set(home);
       if (!this.selected()) this.selected.set(this.days()[0] ?? '');
     } catch (err) {

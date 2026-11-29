@@ -9,7 +9,7 @@ interface Tier { id: string; name: string; nameTh: string; }
 interface Detail {
   id: string; displayName: string; phone: string; lineId: string; email: string; notes: string;
   priceTierId: string | null; priceTierName: string | null;
-  pass: { packages: { nameTh: string; sessionsRemaining: number | null; expiresOn: string | null; paymentStatus: string; price: number; source: string | null }[]; upcoming: { title: string; date: string; startTime: string }[] };
+  pass: { packages: { name: string; nameTh: string; sessionsRemaining: number | null; expiresOn: string | null; paymentStatus: string; price: number; source: string | null }[]; upcoming: { title: string; date: string; startTime: string }[] };
 }
 
 @Component({
@@ -66,7 +66,7 @@ export class StudentsPage {
       @if (saved()) { <div class="banner ok">{{ i18n.t('saved') }}</div> }
       @for (pack of row.pass.packages; track pack.nameTh + pack.expiresOn) {
         <article class="card">
-          <h2>{{ pack.nameTh }}</h2>
+          <h2>{{ i18n.lang() === 'th' ? pack.nameTh : pack.name }}</h2>
           <p>@if (pack.sessionsRemaining !== null) { {{ i18n.t('sessionsLeft') }} {{ pack.sessionsRemaining }} · } {{ i18n.t('until') }} {{ i18n.dmy(pack.expiresOn) }} · {{ i18n.baht(pack.price) }}</p>
           @if (pack.source) { <span class="pill">{{ pack.source }}</span> }
         </article>

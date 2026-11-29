@@ -134,11 +134,10 @@ export class I18n {
   }
 
   baht(value: number): string {
-    return new Intl.NumberFormat(this.lang() === 'th' ? 'th-TH' : 'en-GB', {
-      style: 'currency',
-      currency: 'THB',
+    const amount = new Intl.NumberFormat(this.lang() === 'th' ? 'th-TH' : 'en-GB', {
       maximumFractionDigits: 0,
     }).format(value);
+    return `฿${amount}`;
   }
 
   dmy(iso: string | null | undefined): string {

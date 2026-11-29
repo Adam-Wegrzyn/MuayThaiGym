@@ -166,6 +166,11 @@ export class I18n {
     return text === key ? name : text;
   }
 
+  named(name?: string | null, nameTh?: string | null): string {
+    if (this.lang() === 'th') return nameTh || name || '';
+    return name || nameTh || '';
+  }
+
   error(err: unknown): string {
     const code = err instanceof Error ? err.message : 'server_error';
     const key = `err.${code}`;

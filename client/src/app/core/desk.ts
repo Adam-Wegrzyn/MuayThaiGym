@@ -429,7 +429,8 @@ function passView(db: Db, person: Student) {
     const slot = db.slots.find((item) => item.id === row.slotId);
     return {
       bookingId: row.id,
-      title: session?.nameTh ?? 'ส่วนตัว',
+      title: session?.name ?? 'Private',
+      titleTh: session?.nameTh ?? 'ส่วนตัว',
       date: session?.date ?? slot?.date ?? today(),
       startTime: session?.start ?? slot?.start ?? '',
       status: row.status,
@@ -498,7 +499,7 @@ function todayView(db: Db, who: User | null) {
       };
     }),
     expiring: db.passes.filter((row) => row.expiresOn && row.expiresOn >= day && row.expiresOn <= addDays(day, 7)).map((row) => ({
-      studentPackageId: row.id, studentId: row.studentId, studentName: nameOf(db, row.studentId), packageNameTh: row.nameTh, expiresOn: row.expiresOn, sessionsRemaining: row.sessionsRemaining, kind: row.kind,
+      studentPackageId: row.id, studentId: row.studentId, studentName: nameOf(db, row.studentId), packageName: row.name, packageNameTh: row.nameTh, expiresOn: row.expiresOn, sessionsRemaining: row.sessionsRemaining, kind: row.kind,
     })),
     unpaid: db.payments.filter((row) => row.status === 'Pending').map((row) => ({
       paymentId: row.id, studentId: row.studentId, studentName: nameOf(db, row.studentId), description: row.description, amount: row.amount,
@@ -567,7 +568,9 @@ export function deskHandle(path: string, method: string, rawBody: BodyInit | nul
     return db.students.filter((row) => !q || row.displayName.toLowerCase().includes(q) || row.phone.includes(q)).map((row) => ({
       id: row.id, displayName: row.displayName, phone: row.phone, lineId: row.lineId,
       priceTierName: db.tiers.find((tier) => tier.id === row.priceTierId)?.name ?? null,
-      passSummary: db.passes.find((pass) => pass.studentId === row.id)?.nameTh ?? null,
+      packageName: db.passes.find((pass) => pass.studentId === row.id)?.name ?? null,
+      packageNameTh: db.passes.find((pass) => pass.studentId === row.id)?.nameTh ?? null,
+      passSummary: db.passes.find((pass) => pass.studentId === row.id)?.name ?? null,
     }));
   }
   if (method === 'POST' && url.pathname === '/api/students') {

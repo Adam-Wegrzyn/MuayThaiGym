@@ -4,12 +4,12 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Api } from '../core/api';
 import { I18n } from '../core/i18n';
 
-interface Student { id: string; displayName: string; phone: string; lineId: string; priceTierName: string | null; passSummary: string | null; }
+interface Student { id: string; displayName: string; phone: string; lineId: string; priceTierName: string | null; passSummary: string | null; packageName?: string | null; packageNameTh?: string | null; }
 interface Tier { id: string; name: string; nameTh: string; }
 interface Detail {
   id: string; displayName: string; phone: string; lineId: string; email: string; notes: string;
   priceTierId: string | null; priceTierName: string | null;
-  pass: { packages: { name: string; nameTh: string; sessionsRemaining: number | null; expiresOn: string | null; paymentStatus: string; price: number; source: string | null }[]; upcoming: { title: string; date: string; startTime: string }[] };
+  pass: { packages: { name: string; nameTh: string; sessionsRemaining: number | null; expiresOn: string | null; paymentStatus: string; price: number; source: string | null }[]; upcoming: { title: string; titleTh?: string | null; date: string; startTime: string }[] };
 }
 
 @Component({
@@ -20,7 +20,7 @@ interface Detail {
     <label class="field">{{ i18n.t('search') }} <input [(ngModel)]="query" (ngModelChange)="search()" /></label>
     @for (row of rows(); track row.id) {
       <a class="person" [routerLink]="['/app/students', row.id]">
-        <span>{{ row.displayName }} <small>{{ row.phone }} · {{ row.passSummary || row.priceTierName || '' }}</small></span>
+        <span>{{ row.displayName }} <small>{{ row.phone }} · {{ i18n.named(row.packageName, row.packageNameTh) || row.passSummary || row.priceTierName || '' }}</small></span>
       </a>
     }
     @if (!rows().length) { <p class="empty">{{ i18n.t('empty') }}</p> }
@@ -66,13 +66,13 @@ export class StudentsPage {
       @if (saved()) { <div class="banner ok">{{ i18n.t('saved') }}</div> }
       @for (pack of row.pass.packages; track pack.nameTh + pack.expiresOn) {
         <article class="card">
-          <h2>{{ i18n.lang() === 'th' ? pack.nameTh : pack.name }}</h2>
+          <h2>{{ i18n.named(pack.name, pack.nameTh) }}</h2>
           <p>@if (pack.sessionsRemaining !== null) { {{ i18n.t('sessionsLeft') }} {{ pack.sessionsRemaining }} · } {{ i18n.t('until') }} {{ i18n.dmy(pack.expiresOn) }} · {{ i18n.baht(pack.price) }}</p>
           @if (pack.source) { <span class="pill">{{ pack.source }}</span> }
         </article>
       }
       @for (item of row.pass.upcoming; track item.date + item.startTime) {
-        <article class="card"><div class="time">{{ item.startTime }}</div><h2>{{ item.title }}</h2><p>{{ i18n.dmy(item.date) }}</p></article>
+        <article class="card"><div class="time">{{ item.startTime }}</div><h2>{{ i18n.named(item.title, item.titleTh) }}</h2><p>{{ i18n.dmy(item.date) }}</p></article>
       }
     } @else { <p class="empty">{{ i18n.t('loading') }}</p> }
   `,

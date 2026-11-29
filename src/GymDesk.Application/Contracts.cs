@@ -204,7 +204,8 @@ public record ExpiringPassDto(
     string PackageNameTh,
     string? ExpiresOn,
     int? SessionsRemaining,
-    string Kind);
+    string Kind,
+    string? PackageName = null);
 
 public record UnpaidDto(
     Guid PaymentId,
@@ -385,7 +386,9 @@ public record StudentListItem(
     string? Phone,
     string? LineId,
     string? PriceTierName,
-    string? PassSummary);
+    string? PassSummary,
+    string? PackageName = null,
+    string? PackageNameTh = null);
 
 public record StudentDetailDto(
     Guid Id,

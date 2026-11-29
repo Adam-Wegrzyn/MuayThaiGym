@@ -77,7 +77,8 @@ public sealed class DashboardService(GymOps ops, ScheduleService schedule) : IDa
             pass.PackageNameTh,
             pass.ExpiresOn is DateOnly expiry ? GymClock.DateText(expiry) : null,
             pass.SessionsRemaining,
-            pass.PackageKind.ToString())).ToList();
+            pass.PackageKind.ToString(),
+            pass.PackageName)).ToList();
 
         var unpaidStudents = pendingPays.Where(p => p.StudentId != null).Select(p => p.StudentId!.Value).Distinct().ToList();
         var unpaidNames = await ops.Db.Students.Where(s => unpaidStudents.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.DisplayName, ct);

@@ -11,7 +11,7 @@ interface Today {
   revenueByTier: { tierName: string; amount: number }[];
   classes: ClassRow[];
   privates: PrivateRow[];
-  expiring: { studentId: string; studentName: string; packageNameTh: string; expiresOn: string; sessionsRemaining: number | null }[];
+  expiring: { studentId: string; studentName: string; packageName?: string | null; packageNameTh: string; expiresOn: string; sessionsRemaining: number | null }[];
   unpaid: { paymentId: string; studentName: string; description: string; amount: number }[];
   rooms: { roomId: string; name: string; nameTh: string; state: string; guestName: string | null; until: string | null }[];
 }
@@ -75,7 +75,7 @@ interface Today {
       <p class="section-title">{{ i18n.t('expiring') }}</p>
       @for (row of day.expiring; track row.studentId + row.expiresOn) {
         <a class="person" [routerLink]="['/app/students', row.studentId]">
-          <span>{{ row.studentName }} <small>{{ row.packageNameTh }} · {{ i18n.t('until') }} {{ i18n.dmy(row.expiresOn) }}</small></span>
+          <span>{{ row.studentName }} <small>{{ i18n.named(row.packageName, row.packageNameTh) }} · {{ i18n.t('until') }} {{ i18n.dmy(row.expiresOn) }}</small></span>
         </a>
       }
       @if (!day.expiring.length) { <p class="empty">{{ i18n.t('empty') }}</p> }

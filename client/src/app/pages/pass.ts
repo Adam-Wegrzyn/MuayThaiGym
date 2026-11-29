@@ -5,7 +5,7 @@ import { I18n } from '../core/i18n';
 import { Qr } from '../ui/qr';
 
 interface PassItem { id: string; name: string; nameTh: string; sessionsRemaining: number | null; sessionsTotal: number | null; expiresOn: string | null; paymentStatus: string; price: number; amountPaid: number; paymentId: string | null; includesAccommodation: boolean; }
-interface Upcoming { bookingId: string; title: string; date: string; startTime: string; status: string; amountDue: number; paymentId: string | null; checkedIn: boolean; }
+interface Upcoming { bookingId: string; title: string; titleTh?: string | null; date: string; startTime: string; status: string; amountDue: number; paymentId: string | null; checkedIn: boolean; }
 interface Stay { id: string; roomName: string; roomNameTh: string | null; checkIn: string; checkOut: string; includedInPackage: boolean; }
 interface Pay { id: string; description: string; amount: number; status: string; promptPayPayload: string | null; }
 interface Note { id: string; titleTh: string; titleEn: string; bodyTh: string; bodyEn: string; isRead: boolean; }
@@ -25,7 +25,7 @@ interface Pass { studentName: string; phone: string; packages: PassItem[]; upcom
       <h1>{{ card.studentName }}</h1>
       @for (item of card.packages; track item.id) {
         <article class="card">
-          <h2>{{ i18n.lang() === 'th' ? item.nameTh : item.name }}</h2>
+          <h2>{{ i18n.named(item.name, item.nameTh) }}</h2>
           @if (item.sessionsRemaining !== null) {
             <div class="money">{{ item.sessionsRemaining }}<span style="font-size:16px"> / {{ item.sessionsTotal }}</span></div>
             <p>{{ i18n.t('sessionsLeft') }}</p>
@@ -38,9 +38,9 @@ interface Pass { studentName: string; phone: string; packages: PassItem[]; upcom
       @if (!card.packages.length) { <p class="empty">{{ i18n.t('empty') }}</p> }
       <p class="section-title">{{ i18n.t('comingUp') }}</p>
       @for (item of card.upcoming; track item.bookingId) {
-        <article class="card" [class.private]="item.title === 'ส่วนตัว'">
+        <article class="card" [class.private]="item.titleTh === 'ส่วนตัว' || item.title === 'Private' || item.title === 'ส่วนตัว'">
           <div class="time">{{ item.startTime }}</div>
-          <h2>{{ item.title }}</h2>
+          <h2>{{ i18n.named(item.title, item.titleTh) }}</h2>
           <p>{{ i18n.dmy(item.date) }} · {{ item.checkedIn ? i18n.t('checkedIn') : i18n.status(item.status) }}</p>
         </article>
       }

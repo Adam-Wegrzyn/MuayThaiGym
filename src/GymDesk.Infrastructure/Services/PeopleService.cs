@@ -36,7 +36,9 @@ public sealed class StudentService(GymOps ops) : IStudentService
                 student.Phone,
                 student.LineId,
                 student.PriceTierId is Guid tierId ? tiers.GetValueOrDefault(tierId) : null,
-                summary);
+                summary,
+                pass?.PackageName,
+                pass?.PackageNameTh);
         }).ToList();
     }
 

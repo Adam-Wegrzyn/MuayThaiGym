@@ -25,6 +25,12 @@ public class GymDeskDbContext(DbContextOptions<GymDeskDbContext> options) : Iden
     public DbSet<Attendance> Attendances => Set<Attendance>();
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<AppNotification> Notifications => Set<AppNotification>();
+    public DbSet<DtvApplication> DtvApplications => Set<DtvApplication>();
+    public DbSet<DtvEvent> DtvEvents => Set<DtvEvent>();
+    public DbSet<DtvDocument> DtvDocuments => Set<DtvDocument>();
+    public DbSet<DtvChecklistItem> DtvChecklist => Set<DtvChecklistItem>();
+    public DbSet<DtvAudit> DtvAudits => Set<DtvAudit>();
+    public DbSet<DtvFunnelEvent> DtvFunnel => Set<DtvFunnelEvent>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -44,6 +50,7 @@ public class GymDeskDbContext(DbContextOptions<GymDeskDbContext> options) : Iden
         MapEnum<RoomBookingStatus>(configurationBuilder);
         MapEnum<NotificationChannel>(configurationBuilder);
         MapEnum<NotificationType>(configurationBuilder);
+        MapEnum<DtvStatus>(configurationBuilder);
     }
 
     private static void MapEnum<TEnum>(ModelConfigurationBuilder builder) where TEnum : struct, Enum =>
@@ -97,6 +104,27 @@ public class GymDeskDbContext(DbContextOptions<GymDeskDbContext> options) : Iden
         modelBuilder.Entity<Booking>().HasIndex(x => x.ClassSessionId);
         modelBuilder.Entity<Booking>().HasIndex(x => new { x.GymId, x.StudentId });
         modelBuilder.Entity<RoomBooking>().HasIndex(x => new { x.RoomId, x.CheckInDate, x.CheckOutDate });
+        modelBuilder.Entity<DtvApplication>(row =>
+        {
+            row.Property(x => x.FirstName).HasMaxLength(80);
+            row.Property(x => x.LastName).HasMaxLength(80);
+            row.Property(x => x.Email).HasMaxLength(160);
+            row.Property(x => x.PassportNumber).HasMaxLength(40);
+            row.Property(x => x.AccessToken).HasMaxLength(64);
+            row.Property(x => x.ReferenceNumber).HasMaxLength(40);
+            row.Property(x => x.EmbassyCode).HasMaxLength(40);
+            row.HasIndex(x => new { x.GymId, x.Status });
+            row.HasIndex(x => x.AccessToken).IsUnique();
+        });
+        modelBuilder.Entity<DtvChecklistItem>(row =>
+        {
+            row.Property(x => x.EmbassyCode).HasMaxLength(40);
+            row.Property(x => x.TitleEn).HasMaxLength(240);
+            row.Property(x => x.TitleTh).HasMaxLength(240);
+            row.HasIndex(x => new { x.EmbassyCode, x.SortOrder });
+        });
+        modelBuilder.Entity<DtvFunnelEvent>().HasIndex(x => new { x.GymId, x.Source, x.Step });
+        modelBuilder.Entity<DtvAudit>().HasIndex(x => new { x.GymId, x.ApplicationId });
         modelBuilder.Entity<Payment>().HasIndex(x => new { x.GymId, x.PaidAtUtc });
         modelBuilder.Entity<Payment>().Property(x => x.PromptPayPayload).HasMaxLength(800);
         modelBuilder.Entity<Payment>().Property(x => x.Description).HasMaxLength(300);

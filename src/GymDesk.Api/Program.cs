@@ -19,7 +19,16 @@ builder.Services.AddCors(options => options.AddPolicy("app", policy =>
 }));
 
 var app = builder.Build();
-await app.Services.MigrateAndSeedAsync(app.Configuration);
+if (app.Environment.IsEnvironment("Testing"))
+{
+    using var scope = app.Services.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<GymDeskDbContext>();
+    await db.Database.EnsureCreatedAsync();
+}
+else
+{
+    await app.Services.MigrateAndSeedAsync(app.Configuration);
+}
 app.UseMiddleware<ExceptionMiddleware>();
 app.UseCors("app");
 app.UseAuthentication();
@@ -28,3 +37,5 @@ app.MapControllers();
 app.MapOpenApi();
 app.MapGet("/api/health", () => Results.Ok(new { ok = true }));
 app.Run();
+
+public partial class Program;

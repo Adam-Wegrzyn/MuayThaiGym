@@ -29,6 +29,10 @@ interface MonthReport {
         <p class="kicker">{{ i18n.t('received') }}</p>
         <div class="money">{{ i18n.baht(row.received) }}</div>
         <p>{{ i18n.t('stillOpen') }} {{ i18n.baht(row.open) }}</p>
+        @if (isCurrent() && dtv(); as visa) {
+          <p>{{ i18n.t('dtvRevenue') }} {{ i18n.baht(visa.revenue) }}</p>
+          <p class="muted">{{ i18n.t('dtvDisclaimer') }}</p>
+        }
       </article>
 
       <p class="section-title">{{ i18n.t('byWeek') }}</p>
@@ -91,6 +95,7 @@ export class MonthPage {
   readonly i18n = inject(I18n);
   private readonly api = inject(Api);
   readonly report = signal<MonthReport | null>(null);
+  readonly dtv = signal<{ revenue: number } | null>(null);
   readonly error = signal('');
   year = 0;
   month = 0;
@@ -100,6 +105,7 @@ export class MonthPage {
     this.year = now.year;
     this.month = now.month;
     void this.load();
+    void this.api.get<{ revenue: number }>('/api/dtv/summary').then((row) => this.dtv.set(row)).catch(() => undefined);
   }
 
   title(): string {

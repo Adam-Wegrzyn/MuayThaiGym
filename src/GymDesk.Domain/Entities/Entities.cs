@@ -25,6 +25,19 @@ public class Gym : Entity
     public decimal PrivateSessionPrice { get; set; }
     public string DefaultLanguage { get; set; } = "th";
     public bool IsActive { get; set; } = true;
+    public bool SatCertified { get; set; }
+    public string? SatCertificateNumber { get; set; }
+    public string? SatCertificateKey { get; set; }
+    public bool OfferDtvPrograms { get; set; }
+    public string? LegalName { get; set; }
+    public string? SignatoryName { get; set; }
+    public string? LogoKey { get; set; }
+    public string? SignatureKey { get; set; }
+    public string? DtvTurnaroundEn { get; set; }
+    public string? DtvTurnaroundTh { get; set; }
+    public string? DtvRefundEn { get; set; }
+    public string? DtvRefundTh { get; set; }
+    public int PassportRetentionDays { get; set; } = 90;
 }
 
 public class Trainer : Entity
@@ -89,6 +102,8 @@ public class Package : Entity
     public decimal PublicPrice { get; set; }
     public bool IsActive { get; set; } = true;
     public int SortOrder { get; set; }
+    public bool DtvEligible { get; set; }
+    public int? SessionsPerWeek { get; set; }
     public List<PackageTierPrice> TierPrices { get; set; } = [];
 }
 

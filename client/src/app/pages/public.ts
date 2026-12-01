@@ -42,6 +42,7 @@ interface Checkout { passToken: string; amountDue: number; promptPayPayload: str
           <button type="button" [class.on]="tab() === 'classes'" (click)="tab.set('classes')">{{ i18n.t('classes') }}</button>
           <button type="button" [class.on]="tab() === 'packages'" (click)="tab.set('packages')">{{ i18n.t('packages') }}</button>
           <button type="button" [class.on]="tab() === 'stay'" (click)="tab.set('stay')">{{ i18n.t('stay') }}</button>
+          @if (dtv()) { <a class="chip" [routerLink]="['/g', slug, 'dtv']" [queryParams]="srcQuery()">DTV</a> }
         </div>
         @if (error()) { <div class="banner">{{ error() }}</div> }
         @if (tab() === 'classes') {
@@ -145,6 +146,7 @@ export class PublicPage {
   slug = '';
   readonly home = signal<Home | null>(null);
   readonly tab = signal<'classes' | 'packages' | 'stay'>('classes');
+  readonly dtv = signal(false);
   readonly selected = signal('');
   readonly error = signal<string | null>(null);
   readonly sheet = signal(false);
@@ -168,6 +170,12 @@ export class PublicPage {
     const src = this.route.snapshot.queryParamMap.get('src');
     if (src) sessionStorage.setItem('camp-src', src);
     void this.load();
+    void this.api.get<{ offered: boolean }>(`/api/public/${this.slug}/dtv`).then((row) => this.dtv.set(row.offered)).catch(() => this.dtv.set(false));
+  }
+
+  srcQuery(): Record<string, string> {
+    const src = sessionStorage.getItem('camp-src');
+    return src ? { src } : {};
   }
 
   days(): string[] {

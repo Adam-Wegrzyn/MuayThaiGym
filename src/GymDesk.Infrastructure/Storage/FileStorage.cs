@@ -7,7 +7,7 @@ namespace GymDesk.Infrastructure.Storage;
 
 public sealed class LocalFileStorage(IConfiguration config) : IFileStorage
 {
-    private static readonly Regex KeyPattern = new("^[a-f0-9]{32}\\.[a-z0-9]{1,5}$", RegexOptions.Compiled);
+    private static readonly Regex KeyPattern = new("^[a-f0-9]{32}\\.(jpg|png|webp|pdf)$", RegexOptions.Compiled);
 
     public async Task<StoredFile> SaveAsync(Stream content, string fileName, string contentType, CancellationToken ct)
     {
@@ -43,7 +43,7 @@ public sealed class LocalFileStorage(IConfiguration config) : IFileStorage
     internal static string NewKey(string fileName)
     {
         var ext = Path.GetExtension(fileName).ToLowerInvariant();
-        if (ext is not (".jpg" or ".jpeg" or ".png" or ".webp"))
+        if (ext is not (".jpg" or ".jpeg" or ".png" or ".webp" or ".pdf"))
             ext = ".jpg";
         if (ext == ".jpeg")
             ext = ".jpg";

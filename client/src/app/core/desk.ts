@@ -1,3 +1,8 @@
+import {
+  dtvByToken, dtvDeletePassport, dtvDetail, dtvIssue, dtvList, dtvMarkPaid, dtvPublic, dtvSaveSettings, dtvSettings,
+  dtvStart, dtvStatus, dtvSubmit, dtvSummary, ensureDtv,
+} from './dtv-desk';
+
 const KEY = 'camp-desk-v2';
 
 interface User {
@@ -130,6 +135,8 @@ interface Db {
     localPrice: number;
     isActive: boolean;
     sortOrder: number;
+    dtvEligible?: boolean;
+    sessionsPerWeek?: number | null;
   }[];
   rooms: {
     id: string;
@@ -157,7 +164,19 @@ interface Db {
     address: string;
     email: string;
     defaultLanguage: string;
+    satCertified?: boolean;
+    satCertificateNumber?: string;
+    offerDtvPrograms?: boolean;
+    legalName?: string;
+    signatoryName?: string;
+    dtvTurnaroundEn?: string;
+    dtvTurnaroundTh?: string;
+    dtvRefundEn?: string;
+    dtvRefundTh?: string;
+    passportRetentionDays?: number;
   };
+  dtvApps?: unknown[];
+  dtvFunnel?: { source: string; step: string }[];
   demoRole: 'owner' | 'trainer' | 'student' | null;
 }
 
@@ -664,6 +683,7 @@ function todayView(db: Db, who: User | null) {
 
 export function deskHandle(path: string, method: string, rawBody: BodyInit | null | undefined, token: string | null): unknown {
   const db = load();
+  ensureDtv(db, () => save(db));
   const url = new URL(path, 'http://local');
   const body = typeof rawBody === 'string' && rawBody ? JSON.parse(rawBody) as Record<string, string> : {};
   const who = userFrom(token, db);
@@ -683,10 +703,75 @@ export function deskHandle(path: string, method: string, rawBody: BodyInit | nul
     if (method === 'POST' && rest === 'class-bookings') return bookClass(db, body);
     if (method === 'POST' && rest === 'private-requests') return requestPrivate(db, body);
     if (method === 'POST' && rest === 'package-purchases') return buyPackage(db, body);
+    if (method === 'GET' && rest === 'dtv') return dtvPublic(db);
+    if (method === 'POST' && rest === 'dtv/start') { dtvStart(db, url.searchParams.get('src') ?? '', () => save(db)); return {}; }
+    const passportMatch = rest.match(/^dtv\/applications\/([^/]+)\/passport$/);
+    if (method === 'POST' && passportMatch) {
+      const found = (db.dtvApps as { id: string; hasPassportPhoto: boolean }[] | undefined)?.find((row) => row.id === passportMatch[1]);
+      if (!found) fail('not_found');
+      found.hasPassportPhoto = true;
+      save(db);
+      return {};
+    }
+    if (method === 'POST' && rest === 'dtv/applications') return dtvSubmit(db, JSON.parse(String(rawBody ?? '{}')), () => save(db), (amount, description) => {
+      const payment = charge('dtv', null, null, description, amount, 'Public', 'package', description);
+      db.payments.push(payment);
+      return payment;
+    });
+    const statusMatch = rest.match(/^dtv\/status\/([^/]+)$/);
+    if (method === 'GET' && statusMatch) return dtvByToken(db, statusMatch[1]);
+    const reportMatch = rest.match(/^dtv\/status\/([^/]+)\/report$/);
+    if (method === 'POST' && reportMatch) {
+      const found = (db.dtvApps as { token: string; id: string }[] | undefined)?.find((row) => row.token === reportMatch[1]);
+      if (!found) fail('not_found');
+      return dtvStatus(db, found.id, String((JSON.parse(String(rawBody ?? '{}')) as { status?: string }).status ?? ''), 'Student report', true, () => save(db));
+    }
+    const docMatch = rest.match(/^dtv\/status\/([^/]+)\/documents\/([^/]+)$/);
+    if (method === 'GET' && docMatch) {
+      const found = (db.dtvApps as { token: string; documents: { id: string; fileName: string; body: string }[] }[] | undefined)?.find((row) => row.token === docMatch[1]);
+      const document = found?.documents.find((item) => item.id === docMatch[2]);
+      if (!document) fail('not_found');
+      return { fileName: document.fileName, body: document.body };
+    }
   }
 
   if (!who) fail('forbidden');
   if (method === 'GET' && url.pathname === '/api/today') return todayView(db, who);
+  if (method === 'GET' && url.pathname === '/api/dtv/summary') {
+    if (who.role !== 'Owner') fail('forbidden');
+    return dtvSummary(db);
+  }
+  if (method === 'GET' && url.pathname === '/api/dtv/settings') {
+    if (who.role !== 'Owner') fail('forbidden');
+    return dtvSettings(db);
+  }
+  if (method === 'PUT' && url.pathname === '/api/dtv/settings') {
+    if (who.role !== 'Owner') fail('forbidden');
+    return dtvSaveSettings(db, JSON.parse(String(rawBody ?? '{}')), () => save(db));
+  }
+  if (method === 'GET' && url.pathname === '/api/dtv/applications') {
+    if (who.role !== 'Owner') fail('forbidden');
+    return dtvList(db, url.searchParams.get('status'));
+  }
+  if (method === 'GET' && /\/api\/dtv\/applications\/[^/]+$/.test(url.pathname)) {
+    if (who.role !== 'Owner') fail('forbidden');
+    return dtvDetail(db, parts[3]);
+  }
+  if (method === 'POST' && /\/api\/dtv\/applications\/[^/]+\/status$/.test(url.pathname)) {
+    if (who.role !== 'Owner') fail('forbidden');
+    const note = String((JSON.parse(String(rawBody ?? '{}')) as { note?: string; status?: string }).note ?? '');
+    const status = String((JSON.parse(String(rawBody ?? '{}')) as { status?: string }).status ?? '');
+    return dtvStatus(db, parts[3], status, note, false, () => save(db));
+  }
+  if (method === 'POST' && /\/api\/dtv\/applications\/[^/]+\/issue$/.test(url.pathname)) {
+    if (who.role !== 'Owner') fail('forbidden');
+    return dtvIssue(db, parts[3], () => save(db));
+  }
+  if (method === 'DELETE' && /\/api\/dtv\/applications\/[^/]+\/passport$/.test(url.pathname)) {
+    if (who.role !== 'Owner') fail('forbidden');
+    dtvDeletePassport(db, parts[3], () => save(db));
+    return {};
+  }
   if (method === 'GET' && url.pathname === '/api/reports/month') {
     if (who.role !== 'Owner') fail('forbidden');
     return monthReport(db, Number(url.searchParams.get('year')), Number(url.searchParams.get('month')));
@@ -758,6 +843,9 @@ export function deskHandle(path: string, method: string, rawBody: BodyInit | nul
     const item = db.packages.find((row) => row.id === parts[2]);
     if (!item) fail('not_found');
     item.publicPrice = Number(body['publicPrice']);
+    const extra = JSON.parse(String(rawBody ?? '{}')) as { dtvEligible?: boolean; sessionsPerWeek?: number | null };
+    if (extra.dtvEligible !== undefined) item.dtvEligible = Boolean(extra.dtvEligible);
+    if (extra.sessionsPerWeek !== undefined) item.sessionsPerWeek = extra.sessionsPerWeek === null ? null : Number(extra.sessionsPerWeek);
     save(db);
     return item;
   }
@@ -932,6 +1020,7 @@ function markPaid(db: Db, paymentId: string, body: Record<string, string>) {
   payment.amount = amount;
   payment.paidOn = today();
   if (!payment.createdOn) payment.createdOn = today();
+  dtvMarkPaid(db, payment.id, payment.amount, () => save(db));
   const booking = db.bookings.find((row) => row.id === payment.bookingId);
   if (booking) {
     booking.amountPaid += amount;

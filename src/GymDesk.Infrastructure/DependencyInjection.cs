@@ -23,6 +23,8 @@ public static class DependencyInjection
         {
             if (provider.Equals("Postgres", StringComparison.OrdinalIgnoreCase) || provider.Equals("PostgreSQL", StringComparison.OrdinalIgnoreCase))
                 options.UseNpgsql(connection);
+            else if (provider.Equals("Sqlite", StringComparison.OrdinalIgnoreCase))
+                options.UseSqlite(connection);
             else
                 options.UseSqlServer(connection);
         });
@@ -82,6 +84,7 @@ public static class DependencyInjection
         services.AddScoped<INotificationQuery, NotificationQuery>();
         services.AddScoped<ISettingsService, SettingsService>();
         services.AddScoped<IPublicService, PublicService>();
+        services.AddScoped<IDtvService, DtvService>();
         services.AddScoped<IEmailSender, LogEmailSender>();
         services.AddHttpClient<ILineMessagingClient, LineMessagingClient>();
 

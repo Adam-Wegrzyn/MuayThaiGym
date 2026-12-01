@@ -16,7 +16,7 @@ ASP.NET Core Identity tables (`AspNetUsers`, `AspNetRoles`, …) live in the sam
 | `PreferredLanguage` | `th` or `en` |
 | `StudentId` / `TrainerId` | Link to the domain row when the role is Student or Trainer |
 
-Roles are exactly `Owner`, `Trainer`, and `Student`.
+Roles are `Owner`, `Trainer`, `Student`, and `PlatformAdmin`. Platform admin only edits the shared embassy checklist. It is not a gym login.
 
 ## Gym settings
 
@@ -119,11 +119,16 @@ The PromptPay payload follows EMVCo merchant-presented QR: format `01`, initiati
 
 `Booking.Source`, `StudentPackage.Source`, and `RoomBooking.Source` store the public link's `?src=` value after it is reduced to 64 letters, digits, hyphens, or underscores (`google`, `instagram`, `line`, a flyer code).
 
+## DTV
+
+Off until `Gym.SatCertified` is true and `SatCertificateNumber` is set. `OfferDtvPrograms` is the switch. Passport number and photo key live on `DtvApplication` and are owner-only. `DtvAudit` records a read. `PassportRetentionDays` clears the photo key. `DtvChecklistItem` is shared (no `GymId`) and every seeded row has `Verified = false`. `DtvFunnelEvent` counts form started, and applications count submitted and paid, by `Source`.
+
+Student-facing text, emails, and letter/receipt files are English. Owner screens use the app language.
+
 ## What is deliberately not a table yet
 
 These can be added as new tables with a `GymId`, without rewriting the rows above:
 
-- **DTV / visa documents** — a `VisaDocument` per student (file key, expiry).
 - **Payment gateway webhooks** — `Payment.Gateway` and `ExternalReference` already exist. A webhook updates `Payment.Status` and the parent rollup.
 - **Fight cards** — `Fight`, `Bout`, promoter contacts.
 - **Marketing** — campaigns that point at a `src` code.

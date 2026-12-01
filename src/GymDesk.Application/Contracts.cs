@@ -471,6 +471,8 @@ public record PackageStaffDto(
     decimal PublicPrice,
     bool IsActive,
     int SortOrder,
+    bool DtvEligible,
+    int? SessionsPerWeek,
     List<TierPriceDto> TierPrices);
 
 public record PackageWriteRequest(
@@ -485,7 +487,9 @@ public record PackageWriteRequest(
     decimal PublicPrice,
     bool IsActive,
     int SortOrder,
-    List<TierPriceWrite>? TierPrices);
+    List<TierPriceWrite>? TierPrices,
+    bool DtvEligible = false,
+    int? SessionsPerWeek = null);
 
 public record TierPriceWrite(Guid PriceTierId, string Mode, decimal Amount);
 

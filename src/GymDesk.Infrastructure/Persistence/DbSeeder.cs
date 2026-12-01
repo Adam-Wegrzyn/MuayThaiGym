@@ -13,16 +13,17 @@ public static class DbSeeder
     public static async Task SeedAsync(IServiceProvider services, bool demo, CancellationToken ct = default)
     {
         var roles = services.GetRequiredService<RoleManager<IdentityRole>>();
-        foreach (var role in new[] { Roles.Owner, Roles.Trainer, Roles.Student })
+        foreach (var role in new[] { Roles.Owner, Roles.Trainer, Roles.Student, Roles.PlatformAdmin })
         {
             if (!await roles.RoleExistsAsync(role))
                 await roles.CreateAsync(new IdentityRole(role));
         }
 
+        var db = services.GetRequiredService<GymDeskDbContext>();
+        await DtvChecklistSeed.EnsureAsync(db, ct);
+
         if (!demo)
             return;
-
-        var db = services.GetRequiredService<GymDeskDbContext>();
         if (await db.Gyms.AnyAsync(g => g.Slug == "muay-thai-gym", ct))
             return;
 
@@ -60,6 +61,15 @@ public static class DbSeeder
         var month = Pack(db, gym, local, "1 Month", "1 เดือน", PackageKind.Monthly, null, 30, false, 9000, 6500, 4);
         var monthRoom = Pack(db, gym, local, "1 Month + Room", "1 เดือน + ห้อง", PackageKind.Monthly, null, 30, true, 18000, 14000, 5);
         Pack(db, gym, local, "3 Months", "3 เดือน", PackageKind.MultiMonth, null, 90, false, 24000, 18000, 6);
+        var six = Pack(db, gym, local, "6 Months", "6 เดือน", PackageKind.MultiMonth, null, 180, false, 48000, 36000, 7);
+        six.SessionsPerWeek = 5;
+        six.DtvEligible = false;
+        gym.LegalName = gym.Name;
+        gym.SignatoryName = "Owner";
+        gym.DtvTurnaroundEn = "The gym aims to prepare the letter within 3 working days after payment. This is the gym's own target.";
+        gym.DtvTurnaroundTh = "ค่ายตั้งใจเตรียมจดหมายภายใน 3 วันทำการหลังชำระเงิน นี่คือเป้าหมายของค่ายเอง";
+        gym.DtvRefundEn = "A refund of the training fee follows the gym's written policy. Visa fees paid to an embassy are not refundable by the gym. The visa decision is not the gym's.";
+        gym.DtvRefundTh = "การคืนค่าฝึกเป็นไปตามนโยบายของค่าย ค่ายไม่คืนค่าธรรมเนียมที่จ่ายให้สถานทูต การตัดสินวีซ่าไม่ใช่หน้าที่ของค่าย";
 
         var bungalow1 = Room(db, gym, local, "Bungalow 1", "บังกะโล 1", RoomType.Private, 800, 4500, 12000, 600, 3500, 9000, 1);
         var bungalow2 = Room(db, gym, local, "Bungalow 2", "บังกะโล 2", RoomType.Private, 800, 4500, 12000, 600, 3500, 9000, 2);
@@ -287,6 +297,41 @@ public static class DbSeeder
             PromptPayPayload = PromptPay.Build(gym.PromptPayId!, gym.PromptPayIdType, amount, gym.MerchantName, gym.City),
             BookingId = bookingId, StudentPackageId = packageId, RoomBookingId = roomId
         });
+}
+
+public static class DtvChecklistSeed
+{
+    public static async Task EnsureAsync(GymDeskDbContext db, CancellationToken ct)
+    {
+        if (await db.DtvChecklist.AnyAsync(ct))
+            return;
+        var items = new (string En, string Th)[]
+        {
+            ("Valid passport, with at least 6 months remaining", "หนังสือเดินทางที่ใช้ได้ เหลืออายุอย่างน้อย 6 เดือน"),
+            ("Passport photo", "รูปถ่ายหนังสือเดินทาง"),
+            ("Enrollment letter from an SAT-certified gym", "หนังสือรับรองจากค่ายที่ได้รับการรับรอง SAT"),
+            ("Proof of payment", "หลักฐานการชำระเงิน"),
+            ("Proof of funds", "หลักฐานเงินในบัญชี"),
+            ("Police clearance certificate (reportedly required since 31 Aug 2026)", "หนังสือรับรองความประพฤติ (มีรายงานว่าเริ่มใช้ตั้งแต่ 31 ส.ค. 2026)"),
+            ("Apply via thaievisa.go.th", "ยื่นผ่าน thaievisa.go.th")
+        };
+        foreach (var embassy in DtvRules.Embassies)
+        {
+            for (var i = 0; i < items.Length; i++)
+            {
+                db.DtvChecklist.Add(new DtvChecklistItem
+                {
+                    EmbassyCode = embassy,
+                    SortOrder = i + 1,
+                    TitleEn = items[i].En,
+                    TitleTh = items[i].Th,
+                    Verified = false,
+                    SourceUrl = embassy == "generic" && i == items.Length - 1 ? "https://www.thaievisa.go.th" : null
+                });
+            }
+        }
+        await db.SaveChangesAsync(ct);
+    }
 }
 
 public static class DatabaseStartup

@@ -23,12 +23,15 @@ export class Api {
   }
 
   async upload<T>(path: string, file: File): Promise<T> {
+    if (this.auth.token() === 'demo-view') return deskHandle(path, 'POST', JSON.stringify({ fileName: file.name }), 'demo-view') as T;
     const data = new FormData();
     data.append('file', file);
     const headers: Record<string, string> = {};
     const token = this.auth.token();
     if (token) headers['Authorization'] = `Bearer ${token}`;
     const response = await fetch(path, { method: 'POST', headers, body: data });
+    const type = response.headers.get('content-type') ?? '';
+    if (!type.includes('json') && response.status !== 204) return deskHandle(path, 'POST', JSON.stringify({ fileName: file.name }), this.auth.token()) as T;
     return this.interpret(path, 'POST', null, response);
   }
 

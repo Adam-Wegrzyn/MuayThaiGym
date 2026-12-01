@@ -5,6 +5,7 @@ public static class Roles
     public const string Owner = "Owner";
     public const string Trainer = "Trainer";
     public const string Student = "Student";
+    public const string PlatformAdmin = "PlatformAdmin";
 }
 
 public enum PromptPayIdType
@@ -111,6 +112,21 @@ public enum RoomBookingStatus
     Reserved,
     CheckedIn,
     CheckedOut,
+    Cancelled
+}
+
+public enum DtvStatus
+{
+    Submitted,
+    PaymentPending,
+    Paid,
+    DocumentsInProgress,
+    LetterIssued,
+    ExtraDocumentsRequested,
+    AppliedAtEmbassy,
+    Approved,
+    Refused,
+    Arrived,
     Cancelled
 }
 

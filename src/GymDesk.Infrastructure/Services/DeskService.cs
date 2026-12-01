@@ -236,7 +236,7 @@ public sealed class CheckInService(GymOps ops) : ICheckInService
     }
 }
 
-public sealed class PaymentService(GymOps ops, IFileStorage files) : IPaymentService
+public sealed class PaymentService(GymOps ops, IFileStorage files, IDtvService dtv) : IPaymentService
 {
     public Task<PaymentDto> GetAsync(Guid id, CancellationToken ct) => LoadAsync(id, ct);
 
@@ -249,6 +249,7 @@ public sealed class PaymentService(GymOps ops, IFileStorage files) : IPaymentSer
         await ops.Notifier.PushAsync(student, payment.GymId, NotificationType.PaymentReceived,
             "รับเงินแล้ว", "Payment received", payment.Description ?? "", payment.Description ?? "", null, ct);
         await ops.Db.SaveChangesAsync(ct);
+        await dtv.NotePaidAsync(payment.Id, ct);
         return await LoadAsync(id, ct);
     }
 

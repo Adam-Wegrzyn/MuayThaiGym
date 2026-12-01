@@ -15,7 +15,9 @@ public static class PublicCatalog
         package.SessionCount,
         package.DurationDays,
         package.IncludesAccommodation,
-        package.PublicPrice);
+        package.PublicPrice,
+        package.DtvEligible,
+        package.SessionsPerWeek);
 
     public static PublicRoomDto Room(Room room, bool? free) => new(
         room.Id,
@@ -38,7 +40,9 @@ public record PublicPackageDto(
     int? SessionCount,
     int? DurationDays,
     bool IncludesAccommodation,
-    decimal PublicPrice);
+    decimal PublicPrice,
+    bool DtvEligible,
+    int? SessionsPerWeek);
 
 public record PublicRoomDto(
     Guid Id,

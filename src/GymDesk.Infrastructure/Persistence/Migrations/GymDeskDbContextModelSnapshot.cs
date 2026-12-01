@@ -335,6 +335,322 @@ namespace GymDesk.Infrastructure.Persistence.Migrations
                     b.ToTable("DiscountCodes");
                 });
 
+            modelBuilder.Entity("GymDesk.Domain.Entities.DtvApplication", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AccessToken")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<decimal>("AmountPaid")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.Property<string>("Comments")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("CountryOfOrigin")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateOnly?>("CurrentVisaExpiry")
+                        .HasColumnType("date");
+
+                    b.Property<string>("CurrentVisaType")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("CurrentlyInThailand")
+                        .HasColumnType("bit");
+
+                    b.Property<DateOnly>("DateOfBirth")
+                        .HasColumnType("date");
+
+                    b.Property<int?>("DurationDays")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("nvarchar(160)");
+
+                    b.Property<string>("EmbassyCode")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("FirstName")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<Guid>("GymId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("HomeAddress")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("LastName")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<string>("Nationality")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid?>("PackageId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("PassportDeletedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateOnly>("PassportExpiry")
+                        .HasColumnType("date");
+
+                    b.Property<string>("PassportNumber")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("PassportPhotoKey")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid?>("PaymentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Phone")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateOnly>("PlannedArrival")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("Price")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.Property<DateOnly?>("ProgramEnd")
+                        .HasColumnType("date");
+
+                    b.Property<string>("ProgramName")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ProgramNameTh")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateOnly?>("ProgramStart")
+                        .HasColumnType("date");
+
+                    b.Property<string>("ReferenceNumber")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<int?>("SessionsPerWeek")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Source")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<DateTime>("TermsAcceptedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccessToken")
+                        .IsUnique();
+
+                    b.HasIndex("GymId", "Status");
+
+                    b.ToTable("DtvApplications");
+                });
+
+            modelBuilder.Entity("GymDesk.Domain.Entities.DtvAudit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ActorUserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid?>("ApplicationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("GymId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GymId", "ApplicationId");
+
+                    b.ToTable("DtvAudits");
+                });
+
+            modelBuilder.Entity("GymDesk.Domain.Entities.DtvChecklistItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("EmbassyCode")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<DateOnly?>("LastReviewed")
+                        .HasColumnType("date");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SourceUrl")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("TitleEn")
+                        .IsRequired()
+                        .HasMaxLength(240)
+                        .HasColumnType("nvarchar(240)");
+
+                    b.Property<string>("TitleTh")
+                        .IsRequired()
+                        .HasMaxLength(240)
+                        .HasColumnType("nvarchar(240)");
+
+                    b.Property<bool>("Verified")
+                        .HasColumnType("bit");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmbassyCode", "SortOrder");
+
+                    b.ToTable("DtvChecklist");
+                });
+
+            modelBuilder.Entity("GymDesk.Domain.Entities.DtvDocument", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ApplicationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("GymId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("StorageKey")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("DtvDocuments");
+                });
+
+            modelBuilder.Entity("GymDesk.Domain.Entities.DtvEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Actor")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("ApplicationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("FromStatus")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("GymId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ToStatus")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("DtvEvents");
+                });
+
+            modelBuilder.Entity("GymDesk.Domain.Entities.DtvFunnelEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("GymId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("Step")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GymId", "Source", "Step");
+
+                    b.ToTable("DtvFunnel");
+                });
+
             modelBuilder.Entity("GymDesk.Domain.Entities.Gym", b =>
                 {
                     b.Property<Guid>("Id")
@@ -364,6 +680,18 @@ namespace GymDesk.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("DtvRefundEn")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("DtvRefundTh")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("DtvTurnaroundEn")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("DtvTurnaroundTh")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("Email")
                         .HasColumnType("nvarchar(max)");
 
@@ -373,7 +701,13 @@ namespace GymDesk.Infrastructure.Persistence.Migrations
                     b.Property<bool>("LateCancelCountsAsUsed")
                         .HasColumnType("bit");
 
+                    b.Property<string>("LegalName")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("LineId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("LogoKey")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("MerchantName")
@@ -388,6 +722,12 @@ namespace GymDesk.Infrastructure.Persistence.Migrations
 
                     b.Property<bool>("NoShowCountsAsUsed")
                         .HasColumnType("bit");
+
+                    b.Property<bool>("OfferDtvPrograms")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("PassportRetentionDays")
+                        .HasColumnType("int");
 
                     b.Property<string>("Phone")
                         .HasColumnType("nvarchar(max)");
@@ -404,6 +744,21 @@ namespace GymDesk.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(32)
                         .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("SatCertificateKey")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("SatCertificateNumber")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("SatCertified")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("SignatoryName")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("SignatureKey")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Slug")
                         .IsRequired()
@@ -444,6 +799,9 @@ namespace GymDesk.Infrastructure.Persistence.Migrations
                     b.Property<string>("DescriptionTh")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<bool>("DtvEligible")
+                        .HasColumnType("bit");
+
                     b.Property<int?>("DurationDays")
                         .HasColumnType("int");
 
@@ -474,6 +832,9 @@ namespace GymDesk.Infrastructure.Persistence.Migrations
                         .HasColumnType("decimal(12,2)");
 
                     b.Property<int?>("SessionCount")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("SessionsPerWeek")
                         .HasColumnType("int");
 
                     b.Property<int>("SortOrder")

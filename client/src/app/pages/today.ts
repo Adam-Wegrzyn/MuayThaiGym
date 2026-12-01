@@ -36,6 +36,20 @@ interface Today {
         </div>
         @if (auth.role() === 'Owner') { <a class="linkish" routerLink="/app/month">{{ i18n.t('seeMonth') }}</a> }
       </article>
+      @if (auth.role() === 'Owner' && dtv(); as visa) {
+        <article class="card">
+          <p class="kicker">DTV</p>
+          <div class="money">{{ i18n.baht(visa.revenue) }}</div>
+          <p class="muted">{{ i18n.t('dtvDisclaimer') }}</p>
+          <div class="pills">
+            @for (item of visa.byStatus; track item.status) { <span class="pill">{{ i18n.status(item.status) }} {{ item.count }}</span> }
+          </div>
+          @for (source of visa.sources; track source.source) {
+            <p>{{ source.source }} · {{ i18n.t('dtvStarted') }} {{ source.started }} · {{ i18n.t('dtvSubmitted') }} {{ source.submitted }} · {{ i18n.t('dtvPaidCount') }} {{ source.paid }}</p>
+          }
+          <a class="linkish" routerLink="/app/dtv">{{ i18n.t('dtvApplications') }}</a>
+        </article>
+      }
 
       @for (row of day.classes; track row.sessionId) {
         <p class="section-title">{{ i18n.lang() === 'th' ? row.nameTh : row.name }} · {{ row.startTime }}</p>
@@ -107,9 +121,16 @@ export class TodayPage {
   readonly auth = inject(Auth);
   private readonly api = inject(Api);
   readonly data = signal<Today | null>(null);
+  readonly dtv = signal<{ revenue: number; byStatus: { status: string; count: number }[]; sources: { source: string; started: number; submitted: number; paid: number }[] } | null>(null);
   readonly message = signal<string | null>(null);
 
-  constructor() { void this.load(); }
+  constructor() {
+    void this.load();
+    if (this.auth.role() === 'Owner') {
+      void this.api.get<{ revenue: number; byStatus: { status: string; count: number }[]; sources: { source: string; started: number; submitted: number; paid: number }[] }>('/api/dtv/summary')
+        .then((row) => this.dtv.set(row)).catch(() => undefined);
+    }
+  }
 
   async checkIn(bookingId: string): Promise<void> {
     await this.api.post(`/api/checkin/${bookingId}`);

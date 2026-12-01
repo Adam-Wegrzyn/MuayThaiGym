@@ -63,7 +63,19 @@ They cover capacity, room double-booking (including a same-morning checkout), se
 - The owner’s Today screen shows the day, passes ending within 7 days, unpaid items, rooms, and the month’s takings split by price tier.
 - Notifications are stored in the app and written to the log as email. LINE Messaging is called only when `Line:ChannelAccessToken` is set and the student has a `LineUserId`.
 
-Not in v1: DTV paperwork, a card gateway, fight cards, multiple branches, marketing tools. Those can be new tables with a `GymId`. The shape is described in [docs/data-model.md](docs/data-model.md).
+Card payments, fight cards, multiple branches, and marketing tools are not in this version. The shape for later tables is in [docs/data-model.md](docs/data-model.md).
+
+## DTV programs
+
+A gym can offer Destination Thailand Visa training programs. The switch is off until the gym marks itself SAT-certified and saves a certificate number. Nothing here is custom to one gym.
+
+Students see the intake form, the refund text, the checklist, the status page, the emails, and the letter and receipt in English only. The owner’s DTV screens follow the rest of the app: Thai by default, English one tap away.
+
+Every embassy checklist row ships unverified. The student page labels those rows “To be verified - not guaranteed”. The owner sees the same warning in Thai and English. The app does not claim an embassy rule is confirmed. Students still have to check their embassy and [thaievisa.go.th](https://www.thaievisa.go.th). The gym only prepares training documents.
+
+Passport numbers and the passport photo are for the owner. A read is written to an audit row. The gym chooses how many days to keep the photo; after that the photo key is cleared. The owner can delete the passport data sooner.
+
+In the browser demo, open the public gym page and choose DTV, or as the owner open DTV applications. A sample student page is linked from that list. The people and passport numbers there are fictional (`X0000001`). The real database seed leaves DTV switched off.
 
 ## Layout
 

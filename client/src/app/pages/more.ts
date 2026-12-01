@@ -2,6 +2,7 @@ import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { Api } from '../core/api';
+import { DtvSettingsPanel } from './dtv';
 import { Auth } from '../core/auth';
 import { I18n } from '../core/i18n';
 
@@ -16,6 +17,7 @@ import { I18n } from '../core/i18n';
     <a class="person" routerLink="/app/rooms">{{ i18n.t('rooms') }}</a>
     <a class="person" routerLink="/app/notifications">{{ i18n.t('notifications') }}</a>
     @if (auth.role() === 'Owner') { <a class="person" routerLink="/app/month">{{ i18n.t('month') }}</a> }
+    @if (auth.role() === 'Owner') { <a class="person" routerLink="/app/dtv">{{ i18n.t('dtvApplications') }}</a> }
     @if (auth.role() === 'Owner') { <a class="person" routerLink="/app/settings">{{ i18n.t('settings') }}</a> }
     <button class="btn ghost" type="button" (click)="logout()">{{ i18n.t('logout') }}</button>
   `,
@@ -64,7 +66,7 @@ interface Settings {
 
 @Component({
   selector: 'app-settings',
-  imports: [FormsModule],
+  imports: [FormsModule, DtvSettingsPanel],
   template: `
     <h1>{{ i18n.t('settings') }}</h1>
     <p class="kicker">{{ i18n.t('hiddenPrice') }} · Local</p>
@@ -77,6 +79,7 @@ interface Settings {
       @if (saved()) { <div class="banner ok">{{ i18n.t('saved') }}</div> }
       <button class="btn" type="button" (click)="save(row)">{{ i18n.t('save') }}</button>
     }
+    <app-dtv-settings />
   `,
 })
 export class SettingsPage {
@@ -96,6 +99,7 @@ interface Pack {
   id: string; name: string; nameTh: string; description: string; descriptionTh: string; kind: string;
   sessionCount: number | null; durationDays: number | null; includesAccommodation: boolean;
   publicPrice: number; isActive: boolean; sortOrder: number; tierPrices: TierPrice[];
+  dtvEligible?: boolean; sessionsPerWeek?: number | null;
 }
 
 @Component({
@@ -107,6 +111,8 @@ interface Pack {
       <article class="card">
         <h2>{{ i18n.lang() === 'th' ? pack.nameTh : pack.name }}</h2>
         <label class="field">{{ i18n.t('publicPrice') }} <input type="number" [(ngModel)]="pack.publicPrice" /></label>
+        <label class="field">{{ i18n.t('dtvPerWeek') }} <input type="number" [(ngModel)]="pack.sessionsPerWeek" /></label>
+        <label class="checkline"><input type="checkbox" [(ngModel)]="pack.dtvEligible" /> {{ i18n.t('dtvEligible') }}</label>
         @for (tier of pack.tierPrices; track tier.priceTierId) {
           <label class="field">{{ i18n.t('hiddenPrice') }} · {{ tier.tierName }} <input type="number" [(ngModel)]="tier.amount" /></label>
         }
@@ -127,7 +133,7 @@ export class PackagesPage {
       name: pack.name, nameTh: pack.nameTh, description: pack.description, descriptionTh: pack.descriptionTh,
       kind: pack.kind, sessionCount: pack.sessionCount, durationDays: pack.durationDays,
       includesAccommodation: pack.includesAccommodation, publicPrice: Number(pack.publicPrice),
-      isActive: pack.isActive, sortOrder: pack.sortOrder,
+      isActive: pack.isActive, sortOrder: pack.sortOrder, dtvEligible: Boolean(pack.dtvEligible), sessionsPerWeek: pack.sessionsPerWeek ?? null,
       tierPrices: pack.tierPrices.map((tier) => ({ priceTierId: tier.priceTierId, mode: tier.mode, amount: Number(tier.amount) })),
     });
     this.saved.set(true);

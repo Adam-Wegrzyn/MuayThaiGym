@@ -33,6 +33,8 @@ public sealed class PackageService(GymOps ops) : IPackageService
         package.PublicPrice = request.PublicPrice;
         package.IsActive = request.IsActive;
         package.SortOrder = request.SortOrder;
+        package.DtvEligible = request.DtvEligible;
+        package.SessionsPerWeek = request.SessionsPerWeek;
         ops.Db.PackageTierPrices.RemoveRange(package.TierPrices);
         package.TierPrices.Clear();
         foreach (var tier in request.TierPrices ?? [])
@@ -190,6 +192,8 @@ public sealed class PackageService(GymOps ops) : IPackageService
         package.PublicPrice,
         package.IsActive,
         package.SortOrder,
+        package.DtvEligible,
+        package.SessionsPerWeek,
         package.TierPrices.Select(row =>
         {
             tiers.TryGetValue(row.PriceTierId, out var tier);

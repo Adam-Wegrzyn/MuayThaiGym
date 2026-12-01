@@ -10,12 +10,15 @@ import { RoomsPage, StudentPage, StudentsPage } from './pages/people';
 import { PublicPage } from './pages/public';
 import { SchedulePage } from './pages/schedule';
 import { MonthPage } from './pages/month';
+import { DtvApplyPage, DtvDetailPage, DtvListPage, DtvStatusPage } from './pages/dtv';
 import { TodayPage } from './pages/today';
 import { Shell } from './shell';
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'g/muay-thai-gym' },
   { path: 'g/:slug', component: PublicPage },
+  { path: 'g/:slug/dtv', component: DtvApplyPage },
+  { path: 'g/:slug/dtv/:token', component: DtvStatusPage },
   { path: 'g/:slug/pass/:token', component: PassPage },
   { path: 'login', component: LoginPage },
   {
@@ -26,6 +29,8 @@ export const routes: Routes = [
       { path: '', pathMatch: 'full', redirectTo: 'today' },
       { path: 'today', component: TodayPage, canActivate: [staffGuard] },
       { path: 'month', component: MonthPage, canActivate: [ownerGuard] },
+      { path: 'dtv', component: DtvListPage, canActivate: [ownerGuard] },
+      { path: 'dtv/:id', component: DtvDetailPage, canActivate: [ownerGuard] },
       { path: 'checkin', component: CheckinPage, canActivate: [staffGuard] },
       { path: 'schedule', component: SchedulePage, canActivate: [staffGuard] },
       { path: 'more', component: MorePage, canActivate: [staffGuard] },

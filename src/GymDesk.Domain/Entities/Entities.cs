@@ -38,6 +38,8 @@ public class Gym : Entity
     public string? DtvRefundEn { get; set; }
     public string? DtvRefundTh { get; set; }
     public int PassportRetentionDays { get; set; } = 90;
+    public string? PublicRefundEn { get; set; }
+    public string? PublicRefundTh { get; set; }
 }
 
 public class Trainer : Entity

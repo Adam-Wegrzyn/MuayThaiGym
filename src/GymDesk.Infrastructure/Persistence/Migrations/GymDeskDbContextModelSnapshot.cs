@@ -745,6 +745,12 @@ namespace GymDesk.Infrastructure.Persistence.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("nvarchar(32)");
 
+                    b.Property<string>("PublicRefundEn")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("PublicRefundTh")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("SatCertificateKey")
                         .HasColumnType("nvarchar(max)");
 
@@ -782,6 +788,133 @@ namespace GymDesk.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("Gyms");
+                });
+
+            modelBuilder.Entity("GymDesk.Domain.Entities.GymPageImage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AltText")
+                        .IsRequired()
+                        .HasMaxLength(140)
+                        .HasColumnType("nvarchar(140)");
+
+                    b.Property<string>("BlobUrl")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<double>("FocusX")
+                        .HasColumnType("float");
+
+                    b.Property<double>("FocusY")
+                        .HasColumnType("float");
+
+                    b.Property<Guid>("GymId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("SectionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SectionId", "SortOrder");
+
+                    b.ToTable("PageImages");
+                });
+
+            modelBuilder.Entity("GymDesk.Domain.Entities.GymPageSection", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
+
+                    b.Property<string>("BodyTh")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("GymId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsVisible")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("SettingsJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TemplateType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<string>("TitleTh")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GymId", "SortOrder");
+
+                    b.ToTable("PageSections");
+                });
+
+            modelBuilder.Entity("GymDesk.Domain.Entities.GymReview", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Author")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("GymId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Quote")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("QuoteTh")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GymId", "SortOrder");
+
+                    b.ToTable("Reviews");
                 });
 
             modelBuilder.Entity("GymDesk.Domain.Entities.Package", b =>
@@ -1601,6 +1734,15 @@ namespace GymDesk.Infrastructure.Persistence.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("GymDesk.Domain.Entities.GymPageImage", b =>
+                {
+                    b.HasOne("GymDesk.Domain.Entities.GymPageSection", null)
+                        .WithMany("Images")
+                        .HasForeignKey("SectionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("GymDesk.Domain.Entities.PackageTierPrice", b =>
                 {
                     b.HasOne("GymDesk.Domain.Entities.Package", null)
@@ -1668,6 +1810,11 @@ namespace GymDesk.Infrastructure.Persistence.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("GymDesk.Domain.Entities.GymPageSection", b =>
+                {
+                    b.Navigation("Images");
                 });
 
             modelBuilder.Entity("GymDesk.Domain.Entities.Package", b =>

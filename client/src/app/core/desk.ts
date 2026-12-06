@@ -2,6 +2,7 @@ import {
   dtvByToken, dtvDeletePassport, dtvDetail, dtvIssue, dtvList, dtvMarkPaid, dtvPublic, dtvSaveSettings, dtvSettings,
   dtvStart, dtvStatus, dtvSubmit, dtvSummary, ensureDtv,
 } from './dtv-desk';
+import { addSection, ensurePage, focusImage, moveSection, putImage, readPage, saveSection, saveTrust } from './page-desk';
 
 const KEY = 'camp-desk-v2';
 
@@ -176,6 +177,7 @@ interface Db {
     passportRetentionDays?: number;
   };
   dtvApps?: unknown[];
+  page?: unknown;
   dtvFunnel?: { source: string; step: string }[];
   demoRole: 'owner' | 'trainer' | 'student' | null;
 }
@@ -681,9 +683,29 @@ function todayView(db: Db, who: User | null) {
   };
 }
 
+function bookRoom(db: Db, raw: Record<string, string>) {
+  const room = db.rooms.find((row) => row.id === raw['roomId']);
+  if (!room) fail('not_found');
+  const checkIn = raw['checkIn'];
+  const checkOut = raw['checkOut'];
+  if (!checkIn || !checkOut || checkOut <= checkIn) fail('invalid_dates');
+  const clash = db.stays.some((stay) => stay.roomId === room.id && stay.status !== 'Cancelled' && stay.checkIn < checkOut && checkIn < stay.checkOut);
+  if (clash) fail('room_taken');
+  const person = ensureStudent(db, raw['displayName'], raw['phone'], raw['lineId'], raw['email']);
+  const period = raw['period'] || 'Night';
+  const nights = Math.max(1, Math.round((Date.parse(checkOut) - Date.parse(checkIn)) / 86400000));
+  const amount = period === 'Week' ? room.week : period === 'Month' ? room.month : room.night * nights;
+  db.stays.push({ id: id('stay'), roomId: room.id, studentId: person.id, checkIn, checkOut, included: false, status: 'Reserved' });
+  const payment = charge(person.id, null, null, room.name, amount, 'Public', 'room', room.name);
+  db.payments.push(payment);
+  save(db);
+  return { bookingId: null, passToken: person.passToken, amountDue: amount, paymentId: payment.id, promptPayPayload: payment.promptPayPayload, status: 'pending' };
+}
+
 export function deskHandle(path: string, method: string, rawBody: BodyInit | null | undefined, token: string | null): unknown {
   const db = load();
   ensureDtv(db, () => save(db));
+  ensurePage(db, () => save(db));
   const url = new URL(path, 'http://local');
   const body = typeof rawBody === 'string' && rawBody ? JSON.parse(rawBody) as Record<string, string> : {};
   const who = userFrom(token, db);
@@ -703,6 +725,8 @@ export function deskHandle(path: string, method: string, rawBody: BodyInit | nul
     if (method === 'POST' && rest === 'class-bookings') return bookClass(db, body);
     if (method === 'POST' && rest === 'private-requests') return requestPrivate(db, body);
     if (method === 'POST' && rest === 'package-purchases') return buyPackage(db, body);
+    if (method === 'GET' && rest === 'page') return readPage(db, false);
+    if (method === 'POST' && rest === 'room-bookings') return bookRoom(db, JSON.parse(String(rawBody ?? '{}')));
     if (method === 'GET' && rest === 'dtv') return dtvPublic(db);
     if (method === 'POST' && rest === 'dtv/start') { dtvStart(db, url.searchParams.get('src') ?? '', () => save(db)); return {}; }
     const passportMatch = rest.match(/^dtv\/applications\/([^/]+)\/passport$/);
@@ -737,6 +761,38 @@ export function deskHandle(path: string, method: string, rawBody: BodyInit | nul
 
   if (!who) fail('forbidden');
   if (method === 'GET' && url.pathname === '/api/today') return todayView(db, who);
+  if (method === 'GET' && url.pathname === '/api/page') {
+    if (who.role !== 'Owner') fail('forbidden');
+    return readPage(db, true);
+  }
+  if (method === 'PUT' && /\/api\/page\/sections\/[^/]+$/.test(url.pathname)) {
+    if (who.role !== 'Owner') fail('forbidden');
+    return saveSection(db, parts[3], JSON.parse(String(rawBody ?? '{}')), () => save(db));
+  }
+  if (method === 'POST' && url.pathname === '/api/page/sections') {
+    if (who.role !== 'Owner') fail('forbidden');
+    return addSection(db, url.searchParams.get('template') ?? '', () => save(db));
+  }
+  if (method === 'POST' && /\/api\/page\/sections\/[^/]+\/move$/.test(url.pathname)) {
+    if (who.role !== 'Owner') fail('forbidden');
+    return moveSection(db, parts[3], Number(url.searchParams.get('direction') ?? 1), () => save(db));
+  }
+  if (method === 'POST' && /\/api\/page\/sections\/[^/]+\/images$/.test(url.pathname)) {
+    if (who.role !== 'Owner') fail('forbidden');
+    const raw = JSON.parse(String(rawBody ?? '{}')) as { dataUrl?: string; alt?: string; imageId?: string };
+    return putImage(db, parts[3], raw.imageId || null, raw.dataUrl ?? '', raw.alt ?? '', () => save(db));
+  }
+  if (method === 'PUT' && /\/api\/page\/images\/[^/]+$/.test(url.pathname)) {
+    if (who.role !== 'Owner') fail('forbidden');
+    const raw = JSON.parse(String(rawBody ?? '{}')) as { focusX?: number; focusY?: number; altText?: string };
+    focusImage(db, parts[3], Number(raw.focusX ?? 50), Number(raw.focusY ?? 50), raw.altText ?? null, () => save(db));
+    return {};
+  }
+  if (method === 'PUT' && url.pathname === '/api/page/trust') {
+    if (who.role !== 'Owner') fail('forbidden');
+    saveTrust(db, JSON.parse(String(rawBody ?? '{}')), () => save(db));
+    return readPage(db, true);
+  }
   if (method === 'GET' && url.pathname === '/api/dtv/summary') {
     if (who.role !== 'Owner') fail('forbidden');
     return dtvSummary(db);

@@ -272,13 +272,24 @@ public sealed class RoomService(GymOps ops) : IRoomService
         }).ToList();
     }
 
+    public Task<CheckoutDto> BookPublicAsync(string slug, RoomBookRequest request, CancellationToken ct) =>
+        BookCoreAsync(slug, request with { MarkPaid = false }, ct);
+
     public async Task<CheckoutDto> BookAsync(RoomBookRequest request, CancellationToken ct)
     {
         ops.RequireStaff();
-        var gym = await ops.RequireGymAsync(ct);
+        return await BookCoreAsync(null, request, ct);
+    }
+
+    private async Task<CheckoutDto> BookCoreAsync(string? slug, RoomBookRequest request, CancellationToken ct)
+    {
+        var gym = slug is null
+            ? await ops.RequireGymAsync(ct)
+            : await ops.Db.Gyms.FirstOrDefaultAsync(g => g.Slug == slug && g.IsActive, ct)
+                ?? throw new AppException("not_found", "Gym not found.", 404);
         var room = await ops.Db.Rooms.Include(r => r.TierPrices).FirstOrDefaultAsync(r => r.Id == request.RoomId && r.GymId == gym.Id && r.IsActive, ct)
             ?? throw new AppException("not_found", "Room not found.", 404);
-        var student = await ops.ResolveStudentAsync(gym, request.StudentId, request.DisplayName, request.Phone, request.LineId, request.Email, true, ct);
+        var student = await ops.ResolveStudentAsync(gym, request.StudentId, request.DisplayName, request.Phone, request.LineId, request.Email, slug is null, ct);
         var period = Fields.EnumOf<RatePeriod>(request.Period);
         var checkIn = Fields.Date(request.CheckIn);
         var checkOut = Fields.Date(request.CheckOut);

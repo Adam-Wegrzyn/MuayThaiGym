@@ -15,6 +15,16 @@ const dict: Record<string, Record<Lang, string>> = {
   schedule: { th: 'ตาราง', en: 'Schedule' },
   more: { th: 'เพิ่มเติม', en: 'More' },
   book: { th: 'จอง', en: 'Book' },
+  bookTraining: { th: 'จองฝึก', en: 'Book training' },
+  trainStay: { th: 'ฝึกและพัก', en: 'Train & Stay' },
+  pageEdit: { th: 'หน้าค่าย', en: 'Gym page' },
+  previewStudent: { th: 'ดูแบบนักเรียน', en: 'Preview as student' },
+  changePhoto: { th: 'เปลี่ยนรูป', en: 'Change photo' },
+  addPhoto: { th: 'เพิ่มรูป', en: 'Add photo' },
+  hideSection: { th: 'ซ่อนส่วนนี้', en: 'Hide this section' },
+  showSection: { th: 'แสดงส่วนนี้', en: 'Show this section' },
+  altText: { th: 'คำอธิบายรูป', en: 'Alt text' },
+  refundNote: { th: 'นโยบายการคืนเงิน', en: 'Refund policy' },
   myPass: { th: 'บัตรของฉัน', en: 'My pass' },
   classes: { th: 'คลาส', en: 'Classes' },
   packages: { th: 'แพ็กเกจ', en: 'Packages' },
@@ -174,17 +184,26 @@ const dict: Record<string, Record<Lang, string>> = {
 
 @Injectable({ providedIn: 'root' })
 export class I18n {
-  readonly lang = signal<Lang>((localStorage.getItem('camp-lang') as Lang) || 'th');
+  readonly lang = signal<Lang>('th');
+  private surface: 'student' | 'staff' = 'staff';
 
   t(key: string): string {
     const row = dict[key];
     return row ? row[this.lang()] : key;
   }
 
+  bind(surface: 'student' | 'staff'): void {
+    this.surface = surface;
+    const stored = localStorage.getItem(surface === 'student' ? 'camp-lang-student' : 'camp-lang-staff');
+    const next: Lang = stored === 'en' || stored === 'th' ? stored : surface === 'student' ? 'en' : 'th';
+    this.lang.set(next);
+    document.documentElement.lang = next;
+  }
+
   toggle(): void {
     const next: Lang = this.lang() === 'th' ? 'en' : 'th';
     this.lang.set(next);
-    localStorage.setItem('camp-lang', next);
+    localStorage.setItem(this.surface === 'student' ? 'camp-lang-student' : 'camp-lang-staff', next);
     document.documentElement.lang = next;
   }
 

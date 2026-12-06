@@ -4,6 +4,8 @@ A phone-first desk for a small Muay Thai gym. It replaces the whiteboard and the
 
 The product is multi-gym from the first table — every row carries a `GymId` and behaviour comes from gym settings — but the app ships with one gym, **Muay Thai Gym** in Bangkok. There is no per-gym code.
 
+The public page is a list of sections the owner fills from fixed templates (hero, photo and text, gallery, trainers, packages, rooms, schedule, DTV, FAQ, banner, contact). Photos are resized to WebP. A new gym starts with that layout. Student pages open in English; the owner’s screens stay Thai until the language button is used. Rooms can be booked on their own, with PromptPay, not only inside a package.
+
 Thai is the default language. English is one tap away. Money is Thai baht, dates are `dd/mm/yyyy`, and the gym clock is `Asia/Bangkok`. The database stores UTC.
 
 ## Run it locally

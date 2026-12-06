@@ -22,7 +22,7 @@ public class AuthController(IAuthService auth) : ControllerBase
 
 [ApiController]
 [Route("api/public/{slug}")]
-public class PublicController(IPublicService catalog, IBookingService bookings, IPackageService packages) : ControllerBase
+public class PublicController(IPublicService catalog, IBookingService bookings, IPackageService packages, IRoomService rooms, IPageService pages) : ControllerBase
 {
     [HttpGet]
     public Task<PublicHomeDto> Home(string slug, CancellationToken ct) => catalog.HomeAsync(slug, ct);
@@ -45,6 +45,13 @@ public class PublicController(IPublicService catalog, IBookingService bookings, 
     [HttpPost("private-requests")]
     public Task<CheckoutDto> RequestPrivate(string slug, PrivateBookRequest request, CancellationToken ct) =>
         bookings.RequestPrivateAsync(slug, request with { Source = SourceOf(request.Source) }, false, ct);
+
+    [HttpGet("page")]
+    public Task<PublicPageDto> Page(string slug, CancellationToken ct) => pages.PublicAsync(slug, ct);
+
+    [HttpPost("room-bookings")]
+    public Task<CheckoutDto> BookRoom(string slug, RoomBookRequest request, CancellationToken ct) =>
+        rooms.BookPublicAsync(slug, request with { Source = SourceOf(request.Source) }, ct);
 
     [HttpPost("package-purchases")]
     public Task<CheckoutDto> BuyPackage(string slug, PackagePurchaseRequest request, CancellationToken ct) =>

@@ -4,6 +4,17 @@ using GymDesk.Domain.Rules;
 
 namespace GymDesk.Tests;
 
+public class PageTemplateTests
+{
+    [Fact]
+    public void Moving_a_section_swaps_its_place()
+    {
+        var moved = PageTemplates.Move(["hero", "split", "faq"], "faq", -1);
+        Assert.Equal(["hero", "faq", "split"], moved);
+        Assert.Equal(["hero", "split", "faq"], PageTemplates.Move(["hero", "split", "faq"], "hero", -1));
+    }
+}
+
 public class DtvRulesTests
 {
     static DtvIntake Sample(DateOnly arrival, DateOnly expiry, bool inThailand = false, bool terms = true) => new(

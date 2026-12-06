@@ -225,3 +225,16 @@ h2 { font-size: 20px; margin: 0; }
 .qr canvas { border-radius: 12px; }
 .linkish { font-weight: 700; color: var(--red-dark); text-decoration: none; display: inline-block; margin-top: 8px; }
 .section-title { margin: 18px 0 8px; font-size: 15px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.promo { padding-bottom: 84px; }
+.hero-block img, .card-photo, .gallery img, .avatar, .split img { width: 100%; object-fit: cover; border-radius: 16px; background: #efe6d6; }
+.hero-block img { height: 280px; }
+.card-photo, .split img { height: 200px; }
+.gallery { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.gallery img, .gallery button { height: 140px; }
+.gallery button { padding: 0; border: 0; background: transparent; }
+.avatar { width: 96px; height: 96px; border-radius: 50%; }
+.split { display: grid; gap: 12px; margin: 18px 0; }
+.bookbar { position: fixed; left: 50%; transform: translateX(-50%); bottom: 0; width: min(480px, 100%); display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: #fffaf3; border-top: 1px solid var(--line); z-index: 12; }
+.bookbar button { min-height: 52px; border: 0; border-radius: 14px; font-weight: 700; background: var(--ink); color: #fffaf3; }
+.bookbar button:last-child { background: var(--gold); color: #1c1612; }
+img.full { max-width: min(480px, 100%); max-height: 90dvh; margin: auto; object-fit: contain; }

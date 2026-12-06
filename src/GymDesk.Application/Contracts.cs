@@ -643,6 +643,7 @@ public interface IRoomService
     Task<RoomStaffDto> SaveAsync(Guid? id, RoomWriteRequest request, CancellationToken ct);
     Task<List<ScheduleRoomDto>> OccupancyAsync(DateOnly from, DateOnly to, CancellationToken ct);
     Task<CheckoutDto> BookAsync(RoomBookRequest request, CancellationToken ct);
+    Task<CheckoutDto> BookPublicAsync(string slug, RoomBookRequest request, CancellationToken ct);
     Task CancelAsync(Guid roomBookingId, CancellationToken ct);
 }
 

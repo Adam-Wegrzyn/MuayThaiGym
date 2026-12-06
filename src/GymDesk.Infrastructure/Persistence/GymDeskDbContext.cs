@@ -31,6 +31,9 @@ public class GymDeskDbContext(DbContextOptions<GymDeskDbContext> options) : Iden
     public DbSet<DtvChecklistItem> DtvChecklist => Set<DtvChecklistItem>();
     public DbSet<DtvAudit> DtvAudits => Set<DtvAudit>();
     public DbSet<DtvFunnelEvent> DtvFunnel => Set<DtvFunnelEvent>();
+    public DbSet<GymPageSection> PageSections => Set<GymPageSection>();
+    public DbSet<GymPageImage> PageImages => Set<GymPageImage>();
+    public DbSet<GymReview> Reviews => Set<GymReview>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -125,6 +128,21 @@ public class GymDeskDbContext(DbContextOptions<GymDeskDbContext> options) : Iden
         });
         modelBuilder.Entity<DtvFunnelEvent>().HasIndex(x => new { x.GymId, x.Source, x.Step });
         modelBuilder.Entity<DtvAudit>().HasIndex(x => new { x.GymId, x.ApplicationId });
+        modelBuilder.Entity<GymPageSection>(row =>
+        {
+            row.Property(x => x.TemplateType).HasMaxLength(32);
+            row.Property(x => x.Title).HasMaxLength(80);
+            row.Property(x => x.TitleTh).HasMaxLength(80);
+            row.Property(x => x.Body).HasMaxLength(400);
+            row.HasIndex(x => new { x.GymId, x.SortOrder });
+            row.HasMany(x => x.Images).WithOne().HasForeignKey(x => x.SectionId);
+        });
+        modelBuilder.Entity<GymPageImage>(row =>
+        {
+            row.Property(x => x.AltText).HasMaxLength(140);
+            row.HasIndex(x => new { x.SectionId, x.SortOrder });
+        });
+        modelBuilder.Entity<GymReview>().HasIndex(x => new { x.GymId, x.SortOrder });
         modelBuilder.Entity<Payment>().HasIndex(x => new { x.GymId, x.PaidAtUtc });
         modelBuilder.Entity<Payment>().Property(x => x.PromptPayPayload).HasMaxLength(800);
         modelBuilder.Entity<Payment>().Property(x => x.Description).HasMaxLength(300);

@@ -133,6 +133,7 @@ export class DtvApplyPage {
 
   constructor() {
     document.title = 'DTV training program';
+    this.i18n.bind('student');
     this.slug = this.route.snapshot.paramMap.get('slug') ?? '';
     const src = this.route.snapshot.queryParamMap.get('src');
     if (src) sessionStorage.setItem('camp-src', src);
@@ -223,6 +224,7 @@ export class DtvApplyPage {
   `,
 })
 export class DtvStatusPage {
+  private readonly i18n = inject(I18n);
   private readonly api = inject(Api);
   private readonly route = inject(ActivatedRoute);
   readonly disclaimer = DTV_DISCLAIMER;
@@ -244,6 +246,7 @@ export class DtvStatusPage {
 
   constructor() {
     document.title = 'DTV status';
+    this.i18n.bind('student');
     this.slug = this.route.snapshot.paramMap.get('slug') ?? '';
     this.token = this.route.snapshot.paramMap.get('token') ?? '';
     void this.load();

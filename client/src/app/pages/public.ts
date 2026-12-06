@@ -1,115 +1,214 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, OnDestroy, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Api } from '../core/api';
 import { Auth } from '../core/auth';
 import { beginDemo } from '../core/desk';
 import { I18n } from '../core/i18n';
+import { PageImage, PageSection, PublicPage as GymPage } from '../core/page-desk';
 import { Qr } from '../ui/qr';
 
-interface Gym { name: string; slug: string; taglineTh: string; taglineEn: string; address: string; phone: string; lineId: string; }
 interface ClassRow { id: string; name: string; nameTh: string; date: string; startTime: string; endTime: string; spotsLeft: number; trainerName: string; status: string; }
 interface Pack { id: string; name: string; nameTh: string; description: string; descriptionTh: string; publicPrice: number; includesAccommodation: boolean; durationDays: number | null; sessionCount: number | null; }
 interface Room { id: string; name: string; nameTh: string; type: string; pricePerNight: number; pricePerWeek: number; pricePerMonth: number; free: boolean | null; }
 interface Slot { id: string; trainerName: string; date: string; startTime: string; endTime: string; }
-interface Home { gym: Gym; upcoming: ClassRow[]; packages: Pack[]; rooms: Room[]; slots: Slot[]; }
+interface Home { gym: { name: string; address: string; phone: string; lineId: string }; upcoming: ClassRow[]; packages: Pack[]; rooms: Room[]; slots: Slot[]; }
 interface Checkout { passToken: string; amountDue: number; promptPayPayload: string | null; }
 
 @Component({
   selector: 'app-public',
   imports: [FormsModule, RouterLink, Qr],
   template: `
-    <div class="phone"><div class="page">
+    <div class="phone promo"><div class="page">
       <div class="top">
-        <div class="brand">ค่าย <span>Camp</span></div>
+        <div class="brand">{{ page()?.name || 'Camp' }}</div>
         <button class="lang" type="button" (click)="i18n.toggle()">{{ i18n.lang() === 'th' ? 'EN' : 'TH' }}</button>
       </div>
-      <section class="card">
-        <p class="kicker">Demo</p>
-        <button class="btn ink" type="button" (click)="demo('owner')">{{ i18n.t('tryOwner') }}</button>
-        <button class="btn gold" type="button" (click)="demo('trainer')">{{ i18n.t('tryTrainer') }}</button>
-        <button class="btn" type="button" (click)="demo('student')">{{ i18n.t('tryStudent') }}</button>
-      </section>
-      @if (error() && !home()) { <div class="banner">{{ error() }}</div> }
-      @if (home(); as gym) {
-        <section class="hero">
-          <p class="kicker">{{ gym.gym?.address }}</p>
-          <h1>{{ gym.gym?.name }}</h1>
-          <p>{{ i18n.lang() === 'th' ? gym.gym?.taglineTh : gym.gym?.taglineEn }}</p>
-          <p class="kicker">LINE {{ gym.gym?.lineId }} · {{ gym.gym?.phone }}</p>
+      @if (api.desk()) {
+        <section class="card">
+          <p class="kicker">Demo</p>
+          <button class="btn ink" type="button" (click)="demo('owner')">{{ i18n.t('tryOwner') }}</button>
+          <button class="btn gold" type="button" (click)="demo('trainer')">{{ i18n.t('tryTrainer') }}</button>
+          <button class="btn" type="button" (click)="demo('student')">{{ i18n.t('tryStudent') }}</button>
         </section>
-        <div class="seg">
-          <button type="button" [class.on]="tab() === 'classes'" (click)="tab.set('classes')">{{ i18n.t('classes') }}</button>
-          <button type="button" [class.on]="tab() === 'packages'" (click)="tab.set('packages')">{{ i18n.t('packages') }}</button>
-          <button type="button" [class.on]="tab() === 'stay'" (click)="tab.set('stay')">{{ i18n.t('stay') }}</button>
-          @if (dtv()) { <a class="chip" [routerLink]="['/g', slug, 'dtv']" [queryParams]="srcQuery()">DTV</a> }
-        </div>
-        @if (error()) { <div class="banner">{{ error() }}</div> }
-        @if (tab() === 'classes') {
-          <div class="days">
-            @for (day of days(); track day) {
-              <button class="chip" type="button" [class.on]="day === selected()" (click)="selected.set(day)">{{ i18n.weekday(day) }} {{ i18n.dmy(day).slice(0, 5) }}</button>
-            }
-          </div>
-          @for (row of classesOn(); track row.id) {
-            <article class="card">
-              <div class="time">{{ row.startTime }}</div>
-              <h2>{{ i18n.lang() === 'th' ? row.nameTh : row.name }}</h2>
-              <p>{{ row.trainerName }} · {{ row.endTime }} · {{ i18n.t('spots') }} {{ row.spotsLeft }}</p>
-              <button class="btn" type="button" [disabled]="row.spotsLeft === 0" (click)="beginClass(row)">{{ row.spotsLeft === 0 ? i18n.t('full') : i18n.t('book') }}</button>
-            </article>
-          }
-          @for (slot of slotsOn(); track slot.id) {
-            <article class="card private">
-              <div class="time">{{ slot.startTime }}</div>
-              <h2>{{ i18n.t('privates') }}</h2>
-              <p>{{ slot.trainerName }} · {{ slot.endTime }}</p>
-              <button class="btn gold" type="button" (click)="beginPrivate(slot)">{{ i18n.t('request') }}</button>
-            </article>
-          }
-          @if (!classesOn().length && !slotsOn().length) { <p class="empty">{{ i18n.t('empty') }}</p> }
-        }
-        @if (tab() === 'packages') {
-          @for (pack of gym.packages; track pack.id) {
-            <article class="card">
-              <h2>{{ i18n.lang() === 'th' ? pack.nameTh : pack.name }}</h2>
-              <div class="money">{{ i18n.baht(pack.publicPrice) }}</div>
-              <p>{{ i18n.lang() === 'th' ? pack.descriptionTh : pack.description }}
-                @if (pack.includesAccommodation) { · {{ i18n.t('includesRoom') }} }
-              </p>
-              <button class="btn" type="button" (click)="beginPack(pack)">{{ i18n.t('buy') }}</button>
-            </article>
-          }
-        }
-        @if (tab() === 'stay') {
-          @for (room of gym.rooms; track room.id) {
-            <article class="card room">
-              <h2>{{ i18n.lang() === 'th' && room.nameTh ? room.nameTh : room.name }}</h2>
-              <p>{{ i18n.baht(room.pricePerNight) }} / {{ i18n.baht(room.pricePerWeek) }} / {{ i18n.baht(room.pricePerMonth) }}</p>
-              <p>{{ room.free === false ? i18n.t('occupied') : i18n.t('free') }}</p>
-            </article>
-          }
-        }
-        <p><a class="linkish" routerLink="/login">{{ i18n.t('staffLogin') }}</a>
-          @if (savedPass()) { · <a class="linkish" [routerLink]="['/g', slug, 'pass', savedPass()]">{{ i18n.t('seePass') }}</a> }
-        </p>
-      } @else {
-        <p class="empty">{{ error() || i18n.t('loading') }}</p>
       }
-    </div></div>
+      @if (page()?.satCertified) { <p class="pill ok">SAT certified</p> }
+      @for (section of page()?.sections ?? []; track section.id) {
+        @switch (section.templateType) {
+          @case ('hero') {
+            <section class="hero-block">
+              @if (heroShot(section); as shot) {
+                <img [src]="shot.url" [alt]="shot.altText" [style.object-position]="focus(shot)" />
+              }
+              <h1>{{ text(section, 'title') }}</h1>
+              <p>{{ text(section, 'body') }}</p>
+              <div class="pills">
+                @for (chip of chips(section); track chip) { <span class="pill">{{ chip }}</span> }
+              </div>
+              <div class="row-btns">
+                <button class="btn" type="button" (click)="go('schedule')">{{ i18n.t('bookTraining') }}</button>
+                <button class="btn gold" type="button" (click)="go('rooms')">{{ i18n.t('trainStay') }}</button>
+              </div>
+              @if (refund()) { <p class="muted">{{ refund() }}</p> }
+            </section>
+          }
+          @case ('split') {
+            <section class="split" [class.flip]="side(section) === 'left'" id="about">
+              @if (photos(section)[0]; as shot) { <img [src]="shot.url" [alt]="shot.altText" [style.object-position]="focus(shot)" /> }
+              <div>
+                <h2>{{ text(section, 'title') }}</h2>
+                <p>{{ text(section, 'body') }}</p>
+              </div>
+            </section>
+          }
+          @case ('gallery') {
+            <section>
+              <h2>{{ text(section, 'title') }}</h2>
+              <div class="gallery">
+                @for (shot of photos(section); track shot.id) {
+                  <button type="button" (click)="light.set(shot)"><img [src]="shot.url" [alt]="shot.altText" [style.object-position]="focus(shot)" /></button>
+                }
+              </div>
+            </section>
+          }
+          @case ('trainers') {
+            <section>
+              <h2>{{ text(section, 'title') }}</h2>
+              @for (person of trainers(section); track person.name) {
+                <article class="card">
+                  @if (person.photo) { <img class="avatar" [src]="person.photo.url" [alt]="person.photo.altText" [style.object-position]="focus(person.photo)" /> }
+                  <h2>{{ person.name }}</h2>
+                  <p>{{ person.line }}</p>
+                </article>
+              }
+            </section>
+          }
+          @case ('packages') {
+            <section id="packages">
+              <h2>{{ text(section, 'title') }}</h2>
+              @for (pack of home()?.packages ?? []; track pack.id; let i = $index) {
+                <article class="card">
+                  @if (photos(section)[i]; as shot) { <img class="card-photo" [src]="shot.url" [alt]="shot.altText" [style.object-position]="focus(shot)" /> }
+                  <h2>{{ i18n.lang() === 'th' ? pack.nameTh : pack.name }}</h2>
+                  <div class="money">{{ i18n.baht(pack.publicPrice) }}</div>
+                  <p>{{ i18n.lang() === 'th' ? pack.descriptionTh : pack.description }}</p>
+                  <button class="btn" type="button" (click)="beginPack(pack)">{{ i18n.t('book') }}</button>
+                </article>
+              }
+              @if (refund()) { <p class="muted">{{ refund() }}</p> }
+            </section>
+          }
+          @case ('rooms') {
+            <section id="rooms">
+              <h2>{{ text(section, 'title') }}</h2>
+              <p>{{ text(section, 'body') }}</p>
+              @for (room of home()?.rooms ?? []; track room.id; let i = $index) {
+                <article class="card room">
+                  @if (photos(section)[i] || photos(section)[0]; as shot) { <img class="card-photo" [src]="shot.url" [alt]="shot.altText" [style.object-position]="focus(shot)" /> }
+                  <h2>{{ i18n.lang() === 'th' && room.nameTh ? room.nameTh : room.name }}</h2>
+                  <p>{{ i18n.baht(room.pricePerNight) }} · {{ i18n.baht(room.pricePerWeek) }} · {{ i18n.baht(room.pricePerMonth) }}</p>
+                  <p>{{ room.free === false ? i18n.t('occupied') : i18n.t('free') }}</p>
+                  <button class="btn gold" type="button" (click)="beginRoom(room)">{{ i18n.t('trainStay') }}</button>
+                </article>
+              }
+              @if (refund()) { <p class="muted">{{ refund() }}</p> }
+            </section>
+          }
+          @case ('schedule') {
+            <section id="schedule">
+              <h2>{{ text(section, 'title') }}</h2>
+              <div class="days">
+                @for (day of days(); track day) {
+                  <button class="chip" type="button" [class.on]="day === selected()" (click)="selected.set(day)">{{ i18n.weekday(day) }} {{ i18n.dmy(day).slice(0, 5) }}</button>
+                }
+              </div>
+              @for (row of classesOn(); track row.id) {
+                <article class="card">
+                  <div class="time">{{ row.startTime }}</div>
+                  <h2>{{ i18n.lang() === 'th' ? row.nameTh : row.name }}</h2>
+                  <p>{{ row.trainerName }} · {{ i18n.t('spots') }} {{ row.spotsLeft }}</p>
+                  <button class="btn" type="button" [disabled]="row.spotsLeft === 0" (click)="beginClass(row)">{{ row.spotsLeft === 0 ? i18n.t('full') : i18n.t('bookTraining') }}</button>
+                </article>
+              }
+              @for (slot of slotsOn(); track slot.id) {
+                <article class="card private">
+                  <div class="time">{{ slot.startTime }}</div>
+                  <h2>{{ i18n.t('privates') }}</h2>
+                  <p>{{ slot.trainerName }}</p>
+                  <button class="btn gold" type="button" (click)="beginPrivate(slot)">{{ i18n.t('request') }}</button>
+                </article>
+              }
+            </section>
+          }
+          @case ('dtv') {
+            <section class="card">
+              <h2>{{ text(section, 'title') }}</h2>
+              <p>{{ text(section, 'body') }}</p>
+              <a class="btn ink" [routerLink]="['/g', slug, 'dtv']" [queryParams]="srcQuery()">DTV</a>
+            </section>
+          }
+          @case ('faq') {
+            <section>
+              <h2>{{ text(section, 'title') }}</h2>
+              @for (item of faqs(section); track item.q) {
+                <article class="card"><h2>{{ item.q }}</h2><p>{{ item.a }}</p></article>
+              }
+            </section>
+          }
+          @case ('banner') {
+            <section class="hero-block">
+              @if (photos(section)[0]; as shot) { <img [src]="shot.url" [alt]="shot.altText" [style.object-position]="focus(shot)" /> }
+              <h2>{{ text(section, 'title') }}</h2>
+              <button class="btn" type="button" (click)="go(action(section))">{{ i18n.t('bookTraining') }}</button>
+            </section>
+          }
+          @case ('contact') {
+            <section id="contact">
+              <h2>{{ text(section, 'title') }}</h2>
+              <p>{{ hours(section) }}</p>
+              <p>{{ home()?.gym?.address }}</p>
+              <p><a class="linkish" [href]="'tel:' + (home()?.gym?.phone || '')">{{ home()?.gym?.phone }}</a></p>
+              <p>LINE {{ home()?.gym?.lineId }}</p>
+              @if (whatsapp(section); as wa) { <p><a class="linkish" [href]="'https://wa.me/' + wa.replace(/[^0-9]/g, '')">WhatsApp</a></p> }
+              <p><a class="linkish" [href]="'https://www.openstreetmap.org/search?query=' + encode(home()?.gym?.address || '')">Map</a></p>
+            </section>
+          }
+        }
+      }
+      @if (page()?.reviews?.length) {
+        <section>
+          <h2>{{ i18n.lang() === 'th' ? 'เสียงจากคนฝึก' : 'From people who trained' }}</h2>
+          @for (quote of page()!.reviews; track quote.id) {
+            <article class="card"><p>“{{ i18n.lang() === 'th' && quote.quoteTh ? quote.quoteTh : quote.quote }}”</p><p>{{ quote.author }}</p></article>
+          }
+        </section>
+      }
+      <p><a class="linkish" routerLink="/login">{{ i18n.t('staffLogin') }}</a>
+        @if (savedPass()) { · <a class="linkish" [routerLink]="['/g', slug, 'pass', savedPass()]">{{ i18n.t('seePass') }}</a> }
+      </p>
+    </div>
+    <div class="bookbar">
+      <button type="button" (click)="go('schedule')">{{ i18n.t('bookTraining') }}</button>
+      <button type="button" (click)="go('rooms')">{{ i18n.t('trainStay') }}</button>
+    </div>
+    </div>
 
+    @if (light(); as shot) {
+      <div class="sheet-back" (click)="light.set(null)"><img class="full" [src]="shot.url" [alt]="shot.altText" /></div>
+    }
     @if (sheet()) {
       <div class="sheet-back" (click)="close()">
         <div class="sheet" (click)="$event.stopPropagation()">
           <div class="handle"></div>
           @if (done(); as result) {
-            <h2>{{ sheetKind === 'private' ? i18n.t('requestSent') : i18n.t('booked') }}</h2>
+            <h2>{{ i18n.t('booked') }}</h2>
             @if (result.amountDue > 0) {
               <p>{{ i18n.t('unpaid') }}</p>
               <div class="money">{{ i18n.baht(result.amountDue) }}</div>
-              <div class="qr"><app-qr [payload]="result.promptPayPayload" /></div>
+              @if (result.promptPayPayload) { <div class="qr"><app-qr [payload]="result.promptPayPayload" /></div> }
               <p class="muted">{{ i18n.t('scan') }}</p>
             }
+            @if (refund()) { <p class="muted">{{ refund() }}</p> }
             <a class="btn" [routerLink]="['/g', slug, 'pass', result.passToken]">{{ i18n.t('seePass') }}</a>
             <button class="btn ghost" type="button" (click)="close()">{{ i18n.t('close') }}</button>
           } @else {
@@ -117,19 +216,28 @@ interface Checkout { passToken: string; amountDue: number; promptPayPayload: str
             <label class="field">{{ i18n.t('yourName') }} <input [(ngModel)]="name" /></label>
             <label class="field">{{ i18n.t('phone') }} <input [(ngModel)]="phone" inputmode="tel" /></label>
             <label class="field">{{ i18n.t('line') }} <input [(ngModel)]="line" /></label>
-            @if (pack()) {
-              <label class="field">{{ i18n.t('discount') }} <input [(ngModel)]="code" /></label>
-              @if (pack()!.includesAccommodation) {
-                <label class="field">{{ i18n.t('room') }}
-                  <select [(ngModel)]="roomId">
-                    @for (room of freeRooms(); track room.id) { <option [value]="room.id">{{ room.name }}</option> }
-                  </select>
-                </label>
-                <label class="field">{{ i18n.t('checkInDate') }} <input type="date" [(ngModel)]="checkIn" /></label>
-                <label class="field">{{ i18n.t('checkOutDate') }} <input type="date" [(ngModel)]="checkOut" /></label>
-              }
+            @if (room()) {
+              <label class="field">{{ i18n.t('checkInDate') }} <input type="date" [(ngModel)]="checkIn" /></label>
+              <label class="field">{{ i18n.t('checkOutDate') }} <input type="date" [(ngModel)]="checkOut" /></label>
+              <label class="field">{{ i18n.lang() === 'th' ? 'คิดราคา' : 'Rate' }}
+                <select [(ngModel)]="period">
+                  <option value="Night">{{ i18n.baht(room()!.pricePerNight) }}</option>
+                  <option value="Week">{{ i18n.baht(room()!.pricePerWeek) }}</option>
+                  <option value="Month">{{ i18n.baht(room()!.pricePerMonth) }}</option>
+                </select>
+              </label>
+            }
+            @if (pack()?.includesAccommodation) {
+              <label class="field">{{ i18n.t('room') }}
+                <select [(ngModel)]="roomId">
+                  @for (item of freeRooms(); track item.id) { <option [value]="item.id">{{ item.name }}</option> }
+                </select>
+              </label>
+              <label class="field">{{ i18n.t('checkInDate') }} <input type="date" [(ngModel)]="checkIn" /></label>
+              <label class="field">{{ i18n.t('checkOutDate') }} <input type="date" [(ngModel)]="checkOut" /></label>
             }
             @if (error()) { <div class="banner">{{ error() }}</div> }
+            @if (refund()) { <p class="muted">{{ refund() }}</p> }
             <button class="btn" type="button" [disabled]="busy()" (click)="submit()">{{ i18n.t('confirm') }}</button>
           }
         </div>
@@ -137,22 +245,25 @@ interface Checkout { passToken: string; amountDue: number; promptPayPayload: str
     }
   `,
 })
-export class PublicPage {
+export class PublicPage implements OnDestroy {
   readonly i18n = inject(I18n);
-  private readonly api = inject(Api);
+  readonly api = inject(Api);
   private readonly auth = inject(Auth);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   slug = '';
+  readonly page = signal<GymPage | null>(null);
   readonly home = signal<Home | null>(null);
-  readonly tab = signal<'classes' | 'packages' | 'stay'>('classes');
-  readonly dtv = signal(false);
   readonly selected = signal('');
   readonly error = signal<string | null>(null);
   readonly sheet = signal(false);
   readonly done = signal<Checkout | null>(null);
   readonly busy = signal(false);
   readonly savedPass = signal(sessionStorage.getItem('camp-pass'));
+  readonly light = signal<PageImage | null>(null);
+  readonly heroIndex = signal(0);
+  readonly pack = signal<Pack | null>(null);
+  readonly room = signal<Room | null>(null);
   name = '';
   phone = '';
   line = '';
@@ -160,62 +271,95 @@ export class PublicPage {
   roomId = '';
   checkIn = '';
   checkOut = '';
+  period = 'Night';
   private classId = '';
   private slotId = '';
-  readonly pack = signal<Pack | null>(null);
-  sheetKind: 'class' | 'private' | 'pack' = 'class';
+  private timer = 0;
 
   constructor() {
+    this.i18n.bind('student');
     this.slug = this.route.snapshot.paramMap.get('slug') ?? '';
     const src = this.route.snapshot.queryParamMap.get('src');
     if (src) sessionStorage.setItem('camp-src', src);
     void this.load();
-    void this.api.get<{ offered: boolean }>(`/api/public/${this.slug}/dtv`).then((row) => this.dtv.set(row.offered)).catch(() => this.dtv.set(false));
+    this.timer = window.setInterval(() => this.heroIndex.update((n) => n + 1), 5000);
   }
 
+  ngOnDestroy(): void { clearInterval(this.timer); }
+
+  photos(section: PageSection): PageImage[] { return section.images.filter((image) => image.url); }
+  heroShot(section: PageSection): PageImage | null {
+    const list = this.photos(section);
+    return list.length ? list[this.heroIndex() % list.length] : null;
+  }
+  focus(image: PageImage): string { return `${image.focusX}% ${image.focusY}%`; }
+  text(section: PageSection, field: 'title' | 'body'): string {
+    return this.i18n.lang() === 'th' ? (section[field === 'title' ? 'titleTh' : 'bodyTh'] || section[field]) : section[field];
+  }
+  refund(): string {
+    const page = this.page();
+    if (!page) return '';
+    return this.i18n.lang() === 'th' ? (page.refundTh || page.refundEn) : page.refundEn;
+  }
+  chips(section: PageSection): string[] {
+    const json = this.json(section);
+    const list = this.i18n.lang() === 'th' ? json['chipsTh'] : json['chips'];
+    return Array.isArray(list) ? list.map(String).slice(0, 3) : [];
+  }
+  side(section: PageSection): string { return String(this.json(section)['side'] ?? 'right'); }
+  faqs(section: PageSection): { q: string; a: string }[] {
+    const items = this.json(section)['items'];
+    if (!Array.isArray(items)) return [];
+    return items.map((item) => {
+      const row = item as { q?: string; a?: string; qTh?: string; aTh?: string };
+      return this.i18n.lang() === 'th'
+        ? { q: row.qTh || row.q || '', a: row.aTh || row.a || '' }
+        : { q: row.q || '', a: row.a || '' };
+    });
+  }
+  trainers(section: PageSection): { name: string; line: string; photo: PageImage | null }[] {
+    const people = this.json(section)['people'];
+    const list = Array.isArray(people) ? people as { name?: string; line?: string; lineTh?: string }[] : [];
+    return list.map((person, index) => ({
+      name: person.name || '',
+      line: this.i18n.lang() === 'th' ? (person.lineTh || person.line || '') : (person.line || ''),
+      photo: this.photos(section)[index] ?? null,
+    }));
+  }
+  hours(section: PageSection): string {
+    const json = this.json(section);
+    return this.i18n.lang() === 'th' ? String(json['hoursTh'] || json['hours'] || '') : String(json['hours'] || '');
+  }
+  whatsapp(section: PageSection): string { return String(this.json(section)['whatsapp'] || ''); }
+  action(section: PageSection): string { return String(this.json(section)['action'] || 'schedule'); }
+  encode(value: string): string { return encodeURIComponent(value); }
   srcQuery(): Record<string, string> {
     const src = sessionStorage.getItem('camp-src');
     return src ? { src } : {};
   }
-
   days(): string[] {
     const set = new Set<string>();
     for (const row of this.home()?.upcoming ?? []) set.add(row.date);
-    for (const row of this.home()?.slots ?? []) set.add(row.date);
     return [...set];
   }
-
-  classesOn(): ClassRow[] {
-    return (this.home()?.upcoming ?? []).filter((row) => row.date === this.selected() && row.status === 'Scheduled');
+  classesOn(): ClassRow[] { return (this.home()?.upcoming ?? []).filter((row) => row.date === this.selected() && row.status === 'Scheduled'); }
+  slotsOn(): Slot[] { return (this.home()?.slots ?? []).filter((row) => row.date === this.selected()); }
+  freeRooms(): Room[] { return (this.home()?.rooms ?? []).filter((room) => room.free !== false); }
+  go(target: string): void {
+    if (target === 'dtv') { void this.router.navigate(['/g', this.slug, 'dtv']); return; }
+    document.getElementById(target === 'stay' ? 'rooms' : target)?.scrollIntoView({ behavior: 'smooth' });
   }
-
-  slotsOn(): Slot[] {
-    return (this.home()?.slots ?? []).filter((row) => row.date === this.selected());
-  }
-
-  freeRooms(): Room[] {
-    return (this.home()?.rooms ?? []).filter((room) => room.free !== false);
-  }
-
-  sheetTitle(): string {
-    if (this.pack()) return this.i18n.lang() === 'th' ? this.pack()!.nameTh : this.pack()!.name;
-    return this.slotId ? this.i18n.t('privates') : this.i18n.t('book');
-  }
-
   demo(role: 'owner' | 'trainer' | 'student'): void {
     this.auth.set(beginDemo(role));
     void this.router.navigateByUrl(role === 'student' ? '/app/me' : '/app/today');
   }
-
-  beginClass(row: ClassRow): void { this.reset(); this.sheetKind = 'class'; this.classId = row.id; this.sheet.set(true); }
-  beginPrivate(slot: Slot): void { this.reset(); this.sheetKind = 'private'; this.slotId = slot.id; this.sheet.set(true); }
+  beginClass(row: ClassRow): void { this.reset(); this.classId = row.id; this.sheet.set(true); }
+  beginPrivate(slot: Slot): void { this.reset(); this.slotId = slot.id; this.sheet.set(true); }
   beginPack(pack: Pack): void {
-    this.sheetKind = 'pack';
     this.reset();
     this.pack.set(pack);
     const today = new Date();
-    const start = today.toISOString().slice(0, 10);
-    this.checkIn = start;
+    this.checkIn = today.toISOString().slice(0, 10);
     if (pack.durationDays) {
       const end = new Date(today);
       end.setDate(end.getDate() + pack.durationDays);
@@ -224,8 +368,22 @@ export class PublicPage {
     this.roomId = this.freeRooms()[0]?.id ?? '';
     this.sheet.set(true);
   }
-
+  beginRoom(room: Room): void {
+    this.reset();
+    this.room.set(room);
+    const today = new Date();
+    this.checkIn = today.toISOString().slice(0, 10);
+    const end = new Date(today);
+    end.setDate(end.getDate() + 1);
+    this.checkOut = end.toISOString().slice(0, 10);
+    this.sheet.set(true);
+  }
   close(): void { this.sheet.set(false); this.done.set(null); }
+  sheetTitle(): string {
+    if (this.room()) return this.i18n.lang() === 'th' && this.room()!.nameTh ? this.room()!.nameTh : this.room()!.name;
+    if (this.pack()) return this.i18n.lang() === 'th' ? this.pack()!.nameTh : this.pack()!.name;
+    return this.slotId ? this.i18n.t('privates') : this.i18n.t('bookTraining');
+  }
 
   async submit(): Promise<void> {
     this.busy.set(true);
@@ -234,7 +392,11 @@ export class PublicPage {
     const guest = { displayName: this.name, phone: this.phone, lineId: this.line, source };
     try {
       let result: Checkout;
-      if (this.classId) result = await this.api.post(`/api/public/${this.slug}/class-bookings`, { ...guest, classSessionId: this.classId });
+      if (this.room()) {
+        result = await this.api.post(`/api/public/${this.slug}/room-bookings`, {
+          ...guest, roomId: this.room()!.id, checkIn: this.checkIn, checkOut: this.checkOut, period: this.period,
+        });
+      } else if (this.classId) result = await this.api.post(`/api/public/${this.slug}/class-bookings`, { ...guest, classSessionId: this.classId });
       else if (this.slotId) result = await this.api.post(`/api/public/${this.slug}/private-requests`, { ...guest, slotId: this.slotId });
       else {
         const pack = this.pack();
@@ -248,7 +410,6 @@ export class PublicPage {
       sessionStorage.setItem('camp-pass', result.passToken);
       this.savedPass.set(result.passToken);
       this.done.set(result);
-      await this.load();
     } catch (err) {
       this.error.set(this.i18n.error(err));
     } finally {
@@ -256,23 +417,24 @@ export class PublicPage {
     }
   }
 
+  private json(section: PageSection): Record<string, unknown> {
+    try { return JSON.parse(section.settingsJson) as Record<string, unknown>; } catch { return {}; }
+  }
   private reset(): void {
     this.classId = '';
     this.slotId = '';
     this.pack.set(null);
+    this.room.set(null);
     this.done.set(null);
     this.error.set(null);
-    this.code = '';
   }
-
   private async load(): Promise<void> {
     try {
-      const home = await this.api.get<Home>(`/api/public/${this.slug}`);
-      if (!home?.gym?.name) {
-        this.home.set(null);
-        this.error.set(this.i18n.t('err.server_error'));
-        return;
-      }
+      const [page, home] = await Promise.all([
+        this.api.get<GymPage>(`/api/public/${this.slug}/page`),
+        this.api.get<Home>(`/api/public/${this.slug}`),
+      ]);
+      this.page.set(page);
       this.home.set(home);
       if (!this.selected()) this.selected.set(this.days()[0] ?? '');
     } catch (err) {

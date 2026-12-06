@@ -1,10 +1,11 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { Auth } from './auth';
 import { deskHandle } from './desk';
 
 @Injectable({ providedIn: 'root' })
 export class Api {
   private readonly auth = inject(Auth);
+  readonly desk = signal(false);
 
   get<T>(path: string): Promise<T> {
     return this.send(path);
@@ -23,7 +24,10 @@ export class Api {
   }
 
   async upload<T>(path: string, file: File): Promise<T> {
-    if (this.auth.token() === 'demo-view') return deskHandle(path, 'POST', JSON.stringify({ fileName: file.name }), 'demo-view') as T;
+    if (this.auth.token() === 'demo-view') {
+      this.desk.set(true);
+      return deskHandle(path, 'POST', JSON.stringify({ fileName: file.name }), 'demo-view') as T;
+    }
     const data = new FormData();
     data.append('file', file);
     const headers: Record<string, string> = {};
@@ -37,7 +41,10 @@ export class Api {
 
   private send<T>(path: string, init: RequestInit = {}): Promise<T> {
     const method = init.method ?? 'GET';
-    if (this.auth.token() === 'demo-view') return Promise.resolve(deskHandle(path, method, init.body, 'demo-view') as T);
+    if (this.auth.token() === 'demo-view') {
+      this.desk.set(true);
+      return Promise.resolve(deskHandle(path, method, init.body, 'demo-view') as T);
+    }
     const headers: Record<string, string> = { ...(init.headers as Record<string, string> | undefined) };
     if (init.body) headers['Content-Type'] = 'application/json';
     const token = this.auth.token();
@@ -48,7 +55,10 @@ export class Api {
   private async interpret<T>(path: string, method: string, rawBody: BodyInit | null | undefined, response: Response): Promise<T> {
     if (response.status === 204) return undefined as T;
     const type = response.headers.get('content-type') ?? '';
-    if (!type.includes('json')) return deskHandle(path, method, rawBody, this.auth.token()) as T;
+    if (!type.includes('json')) {
+      this.desk.set(true);
+      return deskHandle(path, method, rawBody, this.auth.token()) as T;
+    }
     const body = await response.json().catch(() => ({}));
     if (!response.ok) {
       const code = typeof body.code === 'string' ? body.code : 'server_error';

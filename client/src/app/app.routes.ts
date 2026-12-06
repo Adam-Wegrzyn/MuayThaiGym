@@ -4,6 +4,7 @@ import { BookPage } from './pages/book';
 import { CheckinPage } from './pages/checkin';
 import { LoginPage } from './pages/login';
 import { MorePage, NotesPage, PackagesPage, SettingsPage } from './pages/more';
+import { PageEditPage } from './pages/page-edit';
 import { PassPage } from './pages/pass';
 import { PayPage } from './pages/pay';
 import { RoomsPage, StudentPage, StudentsPage } from './pages/people';
@@ -39,6 +40,7 @@ export const routes: Routes = [
       { path: 'rooms', component: RoomsPage, canActivate: [staffGuard] },
       { path: 'packages', component: PackagesPage, canActivate: [staffGuard] },
       { path: 'settings', component: SettingsPage, canActivate: [ownerGuard] },
+      { path: 'page', component: PageEditPage, canActivate: [ownerGuard] },
       { path: 'pay/:id', component: PayPage, canActivate: [staffGuard] },
       { path: 'me', component: PassPage },
       { path: 'book', component: BookPage },

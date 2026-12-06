@@ -46,6 +46,8 @@ export class Shell {
   readonly auth = inject(Auth);
   private readonly router = inject(Router);
 
+  constructor() { this.i18n.bind('staff'); }
+
   demo(role: 'owner' | 'trainer' | 'student'): void {
     this.auth.set(beginDemo(role));
     void this.router.navigateByUrl(role === 'student' ? '/app/me' : '/app/today');

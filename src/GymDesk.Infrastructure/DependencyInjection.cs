@@ -85,6 +85,7 @@ public static class DependencyInjection
         services.AddScoped<ISettingsService, SettingsService>();
         services.AddScoped<IPublicService, PublicService>();
         services.AddScoped<IDtvService, DtvService>();
+        services.AddScoped<IPageService, PageService>();
         services.AddScoped<IEmailSender, LogEmailSender>();
         services.AddHttpClient<ILineMessagingClient, LineMessagingClient>();
 

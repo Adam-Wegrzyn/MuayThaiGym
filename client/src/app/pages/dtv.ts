@@ -60,13 +60,7 @@ interface Settings {
           <label class="field">Phone with country code <input [(ngModel)]="phone" placeholder="+1-000-000-0101" /></label>
           <label class="field">Country of origin <input [(ngModel)]="country" /></label>
           <label class="field">Nationality <input [(ngModel)]="nationality" /></label>
-          <label class="field">Date of birth <input type="date" [(ngModel)]="dob" /></label>
-          <label class="field">Passport number <input [(ngModel)]="passport" /></label>
-          <label class="field">Passport expiry <input type="date" [(ngModel)]="passportExpiry" /></label>
-          <label class="field">Passport photo page
-            <input type="file" accept="image/*" (change)="file = $any($event.target).files?.[0] ?? null" />
-          </label>
-          <label class="field">Home or legal address <textarea [(ngModel)]="address"></textarea></label>
+          <p class="muted">This demo does not ask for or keep a passport number, date of birth, home address, or passport photo.</p>
           <label class="field">Planned arrival <input type="date" [(ngModel)]="arrival" /></label>
           <label class="field">Embassy or consulate
             <select [(ngModel)]="embassy">
@@ -156,12 +150,11 @@ export class DtvApplyPage {
       const created = await this.api.post<Created>(`/api/public/${this.slug}/dtv/applications`, {
         firstName: this.firstName, lastName: this.lastName, email: this.email, phone: this.phone,
         countryOfOrigin: this.country, nationality: this.nationality, dateOfBirth: this.dob,
-        passportNumber: this.passport, passportExpiry: this.passportExpiry, homeAddress: this.address,
+        passportNumber: '', passportExpiry: this.passportExpiry, homeAddress: '',
         plannedArrival: this.arrival, embassyCode: this.embassy, currentlyInThailand: this.inThai,
         currentVisaType: this.visaType, currentVisaExpiry: this.visaExpiry, comments: this.comments,
         termsAccepted: this.terms, packageId: this.packageId, source: src,
       });
-      if (this.file) await this.api.upload(`/api/public/${this.slug}/dtv/applications/${created.id}/passport`, this.file).catch(() => undefined);
       this.done.set(created);
     } catch (err) {
       this.error.set(this.explain(err));

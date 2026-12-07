@@ -1,6 +1,6 @@
 import {
   dtvByToken, dtvDeletePassport, dtvDetail, dtvIssue, dtvList, dtvMarkPaid, dtvPublic, dtvSaveSettings, dtvSettings,
-  dtvStart, dtvStatus, dtvSubmit, dtvSummary, ensureDtv,
+  armOwnerDtvDemo, dtvStart, dtvStatus, dtvSubmit, dtvSummary, ensureDtv,
 } from './dtv-desk';
 import { addSection, ensurePage, focusImage, moveSection, putImage, readPage, saveSection, saveTrust } from './page-desk';
 
@@ -352,6 +352,7 @@ export function beginDemo(role: 'owner' | 'trainer' | 'student'): {
   const db = seed();
   db.demoRole = role;
   fillDemo(db);
+  if (role === 'owner') armOwnerDtvDemo(db, () => save(db));
   save(db);
   const who = viewer(db);
   return {
@@ -731,11 +732,7 @@ export function deskHandle(path: string, method: string, rawBody: BodyInit | nul
     if (method === 'POST' && rest === 'dtv/start') { dtvStart(db, url.searchParams.get('src') ?? '', () => save(db)); return {}; }
     const passportMatch = rest.match(/^dtv\/applications\/([^/]+)\/passport$/);
     if (method === 'POST' && passportMatch) {
-      const found = (db.dtvApps as { id: string; hasPassportPhoto: boolean }[] | undefined)?.find((row) => row.id === passportMatch[1]);
-      if (!found) fail('not_found');
-      found.hasPassportPhoto = true;
-      save(db);
-      return {};
+      fail('not_found');
     }
     if (method === 'POST' && rest === 'dtv/applications') return dtvSubmit(db, JSON.parse(String(rawBody ?? '{}')), () => save(db), (amount, description) => {
       const payment = charge('dtv', null, null, description, amount, 'Public', 'package', description);

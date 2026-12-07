@@ -61,11 +61,11 @@ export function ensureDtv(db: Desk, save: () => void): void {
   let changed = false;
   if (settings['offerDtvPrograms'] === undefined) {
     Object.assign(settings, {
-      satCertified: true,
-      satCertificateNumber: 'SAT-DEMO-0000',
-      offerDtvPrograms: true,
+      satCertified: false,
+      satCertificateNumber: '',
+      offerDtvPrograms: false,
       legalName: 'Muay Thai Gym',
-      signatoryName: 'Demo Owner',
+      signatoryName: '',
       dtvTurnaroundEn: 'The gym aims to prepare the letter within 3 working days after payment. This is the gym\'s own target, not an embassy rule.',
       dtvTurnaroundTh: 'ค่ายตั้งใจเตรียมจดหมายภายใน 3 วันทำการหลังชำระเงิน นี่คือเป้าหมายของค่ายเอง ไม่ใช่กฎสถานทูต',
       dtvRefundEn: 'Training fees follow the gym\'s written refund policy. Embassy fees are not refunded by the gym. The visa decision is not the gym\'s.',
@@ -74,31 +74,29 @@ export function ensureDtv(db: Desk, save: () => void): void {
     });
     changed = true;
   }
+  if (changed) save();
+}
+
+export function armOwnerDtvDemo(db: Desk, save: () => void): void {
+  ensureDtv(db, save);
   if (!db.packages.some((row) => row.id === 'p-6')) {
     db.packages.push({
       id: 'p-6', name: '6 Months', nameTh: '6 เดือน', durationDays: 180, publicPrice: 48000,
       isActive: true, sortOrder: 7, dtvEligible: true, sessionsPerWeek: 5,
     });
-    changed = true;
   }
-  const six = db.packages.find((row) => row.id === 'p-6');
-  if (six && six.dtvEligible === undefined) {
-    six.dtvEligible = true;
-    six.sessionsPerWeek = 5;
-    changed = true;
-  }
+  db.settings['offerDtvPrograms'] = true;
+  db.settings['satCertified'] = false;
+  db.settings['satCertificateNumber'] = '';
   if (!db.dtvApps) {
     db.dtvApps = samples();
     db.dtvFunnel = [
       { source: 'instagram', step: 'started' },
       { source: 'instagram', step: 'started' },
       { source: 'direct', step: 'started' },
-      { source: 'instagram', step: 'submitted' },
-      { source: 'direct', step: 'submitted' },
     ];
-    changed = true;
   }
-  if (changed) save();
+  save();
 }
 
 export function dtvPublic(db: Desk) {
@@ -125,15 +123,15 @@ export function dtvStart(db: Desk, source: string, save: () => void): void {
 
 export function dtvSubmit(db: Desk, raw: Record<string, unknown>, save: () => void, charge: (amount: number, description: string) => { id: string; promptPayPayload: string | null }) {
   if (!db.settings['offerDtvPrograms']) fail('not_found');
-  const required = ['firstName', 'lastName', 'email', 'phone', 'countryOfOrigin', 'nationality', 'dateOfBirth', 'passportNumber', 'passportExpiry', 'homeAddress', 'plannedArrival', 'embassyCode', 'packageId'];
+  const required = ['firstName', 'lastName', 'email', 'phone', 'countryOfOrigin', 'nationality', 'plannedArrival', 'embassyCode', 'packageId'];
   for (const key of required) if (!String(raw[key] ?? '').trim()) fail(key === 'dateOfBirth' ? 'date_of_birth' : key === 'passportNumber' ? 'passport_number' : key === 'passportExpiry' ? 'passport_expiry' : key === 'countryOfOrigin' ? 'country' : key === 'homeAddress' ? 'address' : key === 'plannedArrival' ? 'arrival' : key === 'embassyCode' ? 'embassy' : 'first_name');
   if (!String(raw['email']).includes('@')) fail('email');
   if (!EMBASSIES.includes(String(raw['embassyCode']))) fail('embassy');
   if (!raw['termsAccepted']) fail('terms');
   if (raw['currentlyInThailand'] && (!raw['currentVisaType'] || !raw['currentVisaExpiry'])) fail('current_visa');
   const arrival = String(raw['plannedArrival']);
-  const expiry = String(raw['passportExpiry']);
-  if (expiry < addMonths(arrival, 6)) fail('passport_window');
+  const expiry = String(raw['passportExpiry'] ?? '');
+  if (expiry && expiry < addMonths(arrival, 6)) fail('passport_window');
   const program = db.packages.find((row) => row.id === raw['packageId'] && row.dtvEligible);
   if (!program) fail('not_found');
   const payment = charge(program.publicPrice, program.name);
@@ -141,8 +139,8 @@ export function dtvSubmit(db: Desk, raw: Record<string, unknown>, save: () => vo
   const row: AppRow = {
     id: `dtv-${token}`, status: 'PaymentPending', firstName: String(raw['firstName']).trim(), lastName: String(raw['lastName']).trim(),
     email: String(raw['email']).trim(), phone: String(raw['phone']).trim(), countryOfOrigin: String(raw['countryOfOrigin']).trim(),
-    nationality: String(raw['nationality']).trim(), dateOfBirth: String(raw['dateOfBirth']), passportNumber: String(raw['passportNumber']).trim(),
-    passportExpiry: expiry, hasPassportPhoto: false, homeAddress: String(raw['homeAddress']).trim(), plannedArrival: arrival,
+    nationality: String(raw['nationality']).trim(), dateOfBirth: '', passportNumber: '',
+    passportExpiry: '', hasPassportPhoto: false, homeAddress: '', plannedArrival: arrival,
     embassyCode: String(raw['embassyCode']), currentlyInThailand: Boolean(raw['currentlyInThailand']),
     currentVisaType: raw['currentVisaType'] ? String(raw['currentVisaType']) : null,
     currentVisaExpiry: raw['currentVisaExpiry'] ? String(raw['currentVisaExpiry']) : null,

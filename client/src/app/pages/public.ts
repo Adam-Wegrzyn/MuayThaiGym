@@ -182,6 +182,7 @@ interface Checkout { passToken: string; amountDue: number; promptPayPayload: str
           }
         </section>
       }
+      <p class="muted">Demo photos from Wikimedia Commons (CC BY-SA and public domain).</p>
       <p><a class="linkish" routerLink="/login">{{ i18n.t('staffLogin') }}</a>
         @if (savedPass()) { · <a class="linkish" [routerLink]="['/g', slug, 'pass', savedPass()]">{{ i18n.t('seePass') }}</a> }
       </p>

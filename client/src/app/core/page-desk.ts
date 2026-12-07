@@ -30,10 +30,10 @@ const stock: Record<string, { file: string; x: number; y: number; alt: string }>
   'img-pass-4': { file: 'class.jpg', x: 50, y: 42, alt: 'Outdoor Muay Thai class' },
   'img-pass-5': { file: 'group.jpg', x: 42, y: 46, alt: 'Coach catching a kick' },
   'img-pass-6': { file: 'train.jpg', x: 48, y: 38, alt: 'High kick during training' },
-  'img-room': { file: 'ropes.jpg', x: 55, y: 48, alt: 'A training hall with a ring' },
-  'img-room-2': { file: 'lamai.jpg', x: 48, y: 46, alt: 'Night fight under the lights' },
-  'img-room-3': { file: 'drill.jpg', x: 48, y: 40, alt: 'Pad drill in the open' },
-  'img-room-4': { file: 'hero.jpg', x: 50, y: 42, alt: 'Muay Thai bout in a stadium ring' },
+  'img-room': { file: 'room-bungalow.jpg', x: 72, y: 78, alt: 'Wooden bungalow bedroom' },
+  'img-room-2': { file: 'room-private.jpg', x: 50, y: 68, alt: 'Private room with two beds' },
+  'img-room-3': { file: 'room-fan.jpg', x: 42, y: 48, alt: 'Guest room with a ceiling fan' },
+  'img-room-4': { file: 'room-dorm.jpg', x: 42, y: 48, alt: 'Dorm room with bunk beds' },
   'img-t1': { file: 'coach-a.jpg', x: 50, y: 16, alt: 'Fighter in the gym' },
   'img-t2': { file: 'knee.jpg', x: 68, y: 20, alt: 'Coach holding a belly pad' },
   'img-t3': { file: 'pads-indoor.jpg', x: 18, y: 28, alt: 'Fighter throwing a kick' },
@@ -58,7 +58,9 @@ function fillStock(page: PublicPage): boolean {
     const untouched = (section.images ?? []).every((image) => String(image.url ?? '').startsWith('/photos/') || String(image.url ?? '').startsWith('data:image/svg'));
     for (const image of section.images ?? []) {
       const row = stock[image.id];
-      if (!row || !String(image.url ?? '').startsWith('data:image/svg')) continue;
+      const url = String(image.url ?? '');
+      const trainingOnARoom = image.id.startsWith('img-room') && ['/photos/ropes.jpg', '/photos/lamai.jpg', '/photos/drill.jpg', '/photos/hero.jpg'].includes(url);
+      if (!row || (!url.startsWith('data:image/svg') && !trainingOnARoom)) continue;
       image.url = '/photos/' + row.file;
       image.focusX = row.x;
       image.focusY = row.y;

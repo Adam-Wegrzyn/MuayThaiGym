@@ -12,7 +12,7 @@ interface ClassRow { id: string; name: string; nameTh: string; date: string; sta
 interface Pack { id: string; name: string; nameTh: string; description: string; descriptionTh: string; publicPrice: number; includesAccommodation: boolean; durationDays: number | null; sessionCount: number | null; }
 interface Room { id: string; name: string; nameTh: string; type: string; pricePerNight: number; pricePerWeek: number; pricePerMonth: number; free: boolean | null; }
 interface Slot { id: string; trainerName: string; date: string; startTime: string; endTime: string; }
-interface Home { gym: { name: string; address: string; phone: string; lineId: string }; upcoming: ClassRow[]; packages: Pack[]; rooms: Room[]; slots: Slot[]; }
+interface Home { gym: { name: string; address: string; mapsUrl?: string; phone: string; lineId: string }; upcoming: ClassRow[]; packages: Pack[]; rooms: Room[]; slots: Slot[]; }
 interface Checkout { passToken: string; amountDue: number; promptPayPayload: string | null; }
 
 @Component({
@@ -162,6 +162,15 @@ interface Checkout { passToken: string; amountDue: number; promptPayPayload: str
               <ul class="points">
                 @for (point of dtvPoints(); track point) { <li>{{ point }}</li> }
               </ul>
+              @for (offer of dtvOffers(); track offer.price) {
+                <article class="card">
+                  @if (offer.badge) { <p class="pill ok">{{ offer.badge }}</p> }
+                  <h2>{{ offer.name }}</h2>
+                  <div class="money">{{ i18n.baht(offer.price) }}</div>
+                  <p>{{ offer.per }}</p>
+                </article>
+              }
+              <p class="muted">{{ i18n.lang() === 'th' ? 'ที่พักและอาหารไม่รวม ค่าดำเนินการเอกสาร ฿8,000' : 'Accommodation and meals are not included. Document processing is ฿8,000.' }}</p>
               <p class="muted">{{ i18n.t('dtvUnverified') }}</p>
               <a class="btn ink" [routerLink]="['/g', slug, 'dtv']" [queryParams]="srcQuery()">{{ i18n.t('dtvPapers') }}</a>
             </section>
@@ -186,10 +195,10 @@ interface Checkout { passToken: string; amountDue: number; promptPayPayload: str
               <h2>{{ text(section, 'title') }}</h2>
               <p>{{ hours(section) }}</p>
               <p>{{ home()?.gym?.address }}</p>
-              <p><a class="linkish" [href]="'tel:' + (home()?.gym?.phone || '')">{{ home()?.gym?.phone }}</a></p>
+              @if (home()?.gym?.phone) { <p><a class="linkish" [href]="'tel:' + home()!.gym.phone">{{ home()!.gym.phone }}</a></p> }
               <p>LINE {{ home()?.gym?.lineId }}</p>
               @if (whatsapp(section); as wa) { <p><a class="linkish" [href]="'https://wa.me/' + wa.replace(/[^0-9]/g, '')">WhatsApp</a></p> }
-              <p><a class="linkish" [href]="'https://www.openstreetmap.org/search?query=' + encode(home()?.gym?.address || '')">Map</a></p>
+              <p><a class="linkish" [href]="home()?.gym?.mapsUrl || ('https://www.openstreetmap.org/search?query=' + encode(home()?.gym?.address || ''))" target="_blank" rel="noopener">{{ i18n.lang() === 'th' ? 'เปิดหมุดแผนที่' : 'Open the map pin' }}</a></p>
             </section>
           }
         }
@@ -202,7 +211,7 @@ interface Checkout { passToken: string; amountDue: number; promptPayPayload: str
           }
         </section>
       }
-      <p class="muted">Demo photos from Wikimedia Commons (CC BY, CC BY-SA, and public domain).</p>
+      <p class="muted">Gym photos from the Kontong Google Maps listing. Room photos from Wikimedia Commons.</p>
       <p><a class="linkish" routerLink="/login">{{ i18n.t('staffLogin') }}</a>
         @if (savedPass()) { · <a class="linkish" [routerLink]="['/g', slug, 'pass', savedPass()]">{{ i18n.t('seePass') }}</a> }
       </p>
@@ -298,6 +307,7 @@ export class PublicPage implements OnDestroy {
   private timer = 0;
 
   constructor() {
+    document.title = 'Kontong Muay Thai';
     this.i18n.bind('student');
     this.slug = this.route.snapshot.paramMap.get('slug') ?? '';
     const src = this.route.snapshot.queryParamMap.get('src');
@@ -396,18 +406,15 @@ export class PublicPage implements OnDestroy {
   }
   dtvPoints(): string[] {
     return this.i18n.lang() === 'th'
-      ? [
-        'อยู่ยาว โดยให้การฝึกเป็นเหตุผลที่บอกสถานทูต',
-        'ค่ายเตรียมเอกสารการฝึก คุณยื่นเองที่ thaievisa.go.th',
-        'กฎแต่ละสถานทูตไม่เหมือนกัน และเปลี่ยนได้',
-        'หน้านี้ไม่ได้รับประกันว่าจะได้วีซ่า',
-      ]
-      : [
-        'A longer stay, with training as the reason you give your embassy',
-        'The gym prepares training papers. You apply yourself on thaievisa.go.th',
-        'Embassy rules differ and can change',
-        'Nothing on this page promises that a visa will be issued',
-      ];
+      ? ['มวยไทยและคิกบ็อกซิ่ง', 'มีครูในเซสชัน', 'ใช้อุปกรณ์ในค่ายได้', 'คุณยื่นวีซ่าเอง ค่ายไม่ตัดสิน']
+      : ['Muay Thai and kickboxing', 'A coach in the session', 'Gym and equipment included', 'You apply for the visa yourself'];
+  }
+  dtvOffers(): { name: string; price: number; per: string; badge: string }[] {
+    const thai = this.i18n.lang() === 'th';
+    return [
+      { name: thai ? '6 เดือน วันละ 1 เซสชัน' : '6 months, 1 session a day', price: 45000, per: thai ? '฿7,500 ต่อเดือน' : '฿7,500 a month', badge: '' },
+      { name: thai ? '6 เดือน เช้าและเย็น' : '6 months, morning and evening', price: 54000, per: thai ? '฿9,000 ต่อเดือน' : '฿9,000 a month', badge: thai ? 'คุ้มสุด' : 'Best value' },
+    ];
   }
   go(target: string): void {
     if (target === 'dtv') { void this.router.navigate(['/g', this.slug, 'dtv']); return; }

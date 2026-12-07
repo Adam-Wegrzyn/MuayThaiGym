@@ -163,6 +163,7 @@ interface Db {
     taglineTh: string;
     taglineEn: string;
     address: string;
+    mapsUrl?: string;
     email: string;
     defaultLanguage: string;
     satCertified?: boolean;
@@ -258,10 +259,12 @@ function seed(): Db {
     rooms,
     demoRole: null,
     settings: {
-      name: 'Muay Thai Gym', phone: '', lineId: '@muaythaigym', promptPayId: '', promptPayIdType: 'Mobile',
+      name: 'Kontong Muay Thai', phone: '', lineId: '@kontongmuaythai', promptPayId: '', promptPayIdType: 'Mobile',
       cancellationNoticeHours: 24, noShowCountsAsUsed: true, lateCancelCountsAsUsed: true, privateSessionPrice: 800,
-      merchantName: 'Muay Thai Gym', city: 'Bangkok', taglineTh: 'ค่ายมวยไทยในกรุงเทพฯ', taglineEn: 'A Muay Thai gym in Bangkok',
-      address: '123 Sukhumvit 24, Khlong Tan, Bangkok', email: '', defaultLanguage: 'th',
+      merchantName: 'Kontong Muay Thai', city: 'Samut Prakan', taglineTh: 'ค่ายมวยกรทอง มวยไทยมากว่า 35 ปี', taglineEn: 'Kontong Muay Thai. Over 35 years.',
+      address: '29/3 Sisa Chorakhe Yai, Bang Sao Thong, Samut Prakan 10570',
+      mapsUrl: 'https://maps.app.goo.gl/Dn52g36x7DbmbXxL6',
+      email: '', defaultLanguage: 'th',
     },
   };
 }
@@ -433,10 +436,31 @@ function income(db: Db, studentId: string, descriptionTh: string, descriptionEn:
   db.payments.push(payment);
 }
 
+function brandKontong(db: Db): boolean {
+  const oldName = db.settings.name === 'Muay Thai Gym';
+  const oldAddress = (db.settings.address ?? '').includes('Sukhumvit');
+  if (!oldName && !oldAddress && db.settings.mapsUrl) return false;
+  if (oldName || oldAddress) {
+    db.settings.name = 'Kontong Muay Thai';
+    db.settings.merchantName = 'Kontong Muay Thai';
+    db.settings.city = 'Samut Prakan';
+    db.settings.taglineTh = 'ค่ายมวยกรทอง มวยไทยมากว่า 35 ปี';
+    db.settings.taglineEn = 'Kontong Muay Thai. Over 35 years.';
+    db.settings.address = '29/3 Sisa Chorakhe Yai, Bang Sao Thong, Samut Prakan 10570';
+    db.settings.lineId = db.settings.lineId === '@muaythaigym' ? '@kontongmuaythai' : db.settings.lineId;
+  }
+  db.settings.mapsUrl = 'https://maps.app.goo.gl/Dn52g36x7DbmbXxL6';
+  return true;
+}
+
 function load(): Db {
   const raw = localStorage.getItem(KEY);
   if (raw) {
-    try { return JSON.parse(raw) as Db; } catch { /* reseed */ }
+    try {
+      const db = JSON.parse(raw) as Db;
+      if (brandKontong(db)) localStorage.setItem(KEY, JSON.stringify(db));
+      return db;
+    } catch { /* reseed */ }
   }
   const db = seed();
   localStorage.setItem(KEY, JSON.stringify(db));
@@ -464,8 +488,8 @@ function home(db: Db) {
   const taken = (sessionId: string) => db.bookings.filter((row) => row.sessionId === sessionId && row.status !== 'Cancelled').length;
   return {
     gym: {
-      name: 'Muay Thai Gym', slug: 'muay-thai-gym', taglineTh: db.settings.taglineTh, taglineEn: db.settings.taglineEn,
-      address: db.settings.address, phone: db.settings.phone, lineId: db.settings.lineId,
+      name: db.settings.name, slug: 'muay-thai-gym', taglineTh: db.settings.taglineTh, taglineEn: db.settings.taglineEn,
+      address: db.settings.address, mapsUrl: db.settings.mapsUrl ?? '', phone: db.settings.phone, lineId: db.settings.lineId,
     },
     upcoming: db.sessions.filter((row) => row.date >= today() && row.status === 'Scheduled').map((row) => ({
       id: row.id, name: row.name, nameTh: row.nameTh, date: row.date, startTime: row.start, endTime: row.end,

@@ -22,14 +22,14 @@ export function photo(label: string, color: string): string {
 }
 
 const stock: Record<string, { file: string; x: number; y: number; alt: string }> = {
-  'img-hero': { file: 'hero.jpg', x: 50, y: 42, alt: 'Muay Thai bout in a stadium ring' },
-  'img-about': { file: 'gym.jpg', x: 62, y: 40, alt: 'Pad work inside a gym' },
-  'img-pass': { file: 'pads-indoor.jpg', x: 42, y: 40, alt: 'A kick into Thai pads' },
-  'img-pass-2': { file: 'gym.jpg', x: 62, y: 40, alt: 'Pad work inside a gym' },
-  'img-pass-3': { file: 'knee.jpg', x: 40, y: 42, alt: 'Knee strike on the pad' },
-  'img-pass-4': { file: 'class.jpg', x: 50, y: 42, alt: 'Outdoor Muay Thai class' },
-  'img-pass-5': { file: 'group.jpg', x: 42, y: 46, alt: 'Coach catching a kick' },
-  'img-pass-6': { file: 'train.jpg', x: 48, y: 38, alt: 'High kick during training' },
+  'img-hero': { file: 'kontong-3.jpg', x: 48, y: 46, alt: 'The ring at Kontong Muay Thai' },
+  'img-about': { file: 'kontong-4.jpg', x: 62, y: 48, alt: 'Pad work at Kontong' },
+  'img-pass': { file: 'kontong-2.jpg', x: 50, y: 40, alt: 'Training in the Kontong ring' },
+  'img-pass-2': { file: 'kontong-4.jpg', x: 62, y: 48, alt: 'Pad work at Kontong' },
+  'img-pass-3': { file: 'kontong-1.jpg', x: 40, y: 42, alt: 'Class on the mats' },
+  'img-pass-4': { file: 'kontong-5.jpg', x: 50, y: 46, alt: 'Kontong ring' },
+  'img-pass-5': { file: 'kontong-6.jpg', x: 50, y: 55, alt: 'Heavy bags at the gym door' },
+  'img-pass-6': { file: 'kontong-3.jpg', x: 48, y: 46, alt: 'The gym floor' },
   'img-room': { file: 'room-bungalow.jpg', x: 72, y: 78, alt: 'Wooden bungalow bedroom' },
   'img-room-2': { file: 'room-private.jpg', x: 50, y: 68, alt: 'Private room with two beds' },
   'img-room-3': { file: 'room-fan.jpg', x: 42, y: 48, alt: 'Guest room with a ceiling fan' },
@@ -37,13 +37,13 @@ const stock: Record<string, { file: string; x: number; y: number; alt: string }>
   'img-t1': { file: 'coach-a.jpg', x: 50, y: 16, alt: 'Fighter in the gym' },
   'img-t2': { file: 'knee.jpg', x: 68, y: 20, alt: 'Coach holding a belly pad' },
   'img-t3': { file: 'pads-indoor.jpg', x: 18, y: 28, alt: 'Fighter throwing a kick' },
-  'img-g1': { file: 'lamai.jpg', x: 48, y: 46, alt: 'Night fight under the lights' },
-  'img-g2': { file: 'knee.jpg', x: 40, y: 42, alt: 'Knee strike on the pad' },
-  'img-g3': { file: 'class.jpg', x: 50, y: 42, alt: 'Outdoor Muay Thai class' },
-  'img-g4': { file: 'group.jpg', x: 42, y: 46, alt: 'Coach catching a kick' },
-  'img-g5': { file: 'drill.jpg', x: 48, y: 40, alt: 'Pad drill in the open' },
-  'img-g6': { file: 'train.jpg', x: 48, y: 38, alt: 'High kick during training' },
-  'img-dtv': { file: 'lamai.jpg', x: 48, y: 46, alt: 'A Muay Thai bout at night' },
+  'img-g1': { file: 'kontong-1.jpg', x: 40, y: 42, alt: 'Class on the mats' },
+  'img-g2': { file: 'kontong-2.jpg', x: 50, y: 40, alt: 'Training in the Kontong ring' },
+  'img-g3': { file: 'kontong-3.jpg', x: 48, y: 46, alt: 'The gym floor and ring' },
+  'img-g4': { file: 'kontong-4.jpg', x: 62, y: 48, alt: 'Pad work at Kontong' },
+  'img-g5': { file: 'kontong-5.jpg', x: 50, y: 46, alt: 'Kontong ring' },
+  'img-g6': { file: 'kontong-6.jpg', x: 50, y: 55, alt: 'Heavy bags at the gym door' },
+  'img-dtv': { file: 'kontong-5.jpg', x: 50, y: 46, alt: 'Kontong ring' },
 };
 
 function shot(id: string, order: number, label: string, color: string, alt: string): PageImage {
@@ -59,8 +59,10 @@ function fillStock(page: PublicPage): boolean {
     for (const image of section.images ?? []) {
       const row = stock[image.id];
       const url = String(image.url ?? '');
+      const oldDemo = ['/photos/hero.jpg', '/photos/gym.jpg', '/photos/pads-indoor.jpg', '/photos/knee.jpg', '/photos/class.jpg', '/photos/lamai.jpg', '/photos/group.jpg', '/photos/train.jpg', '/photos/drill.jpg', '/photos/ropes.jpg'].includes(url);
       const trainingOnARoom = image.id.startsWith('img-room') && ['/photos/ropes.jpg', '/photos/lamai.jpg', '/photos/drill.jpg', '/photos/hero.jpg'].includes(url);
-      if (!row || (!url.startsWith('data:image/svg') && !trainingOnARoom)) continue;
+      const swapDemo = oldDemo && !image.id.startsWith('img-room') && !image.id.startsWith('img-t');
+      if (!row || (!url.startsWith('data:image/svg') && !trainingOnARoom && !swapDemo)) continue;
       image.url = '/photos/' + row.file;
       image.focusX = row.x;
       image.focusY = row.y;
@@ -100,18 +102,29 @@ function ensureDtvStory(page: PublicPage): boolean {
       changed = true;
     }
   }
+  if (page.name === 'Muay Thai Gym') {
+    page.name = 'Kontong Muay Thai';
+    changed = true;
+  }
   const hero = page.sections?.find((row) => row.templateType === 'hero');
-  if (hero) {
-    let json: { chips?: string[]; chipsTh?: string[] } = {};
-    try { json = JSON.parse(hero.settingsJson || '{}'); } catch { json = {}; }
-    const chips = Array.isArray(json.chips) ? json.chips.map(String) : [];
-    const chipsTh = Array.isArray(json.chipsTh) ? json.chipsTh.map(String) : [];
-    if (!chips.includes('DTV training papers')) {
-      json.chips = [...chips, 'DTV training papers'].slice(0, 4);
-      json.chipsTh = [...chipsTh, 'เอกสาร DTV'].slice(0, 4);
-      hero.settingsJson = JSON.stringify(json);
-      changed = true;
-    }
+  if (hero && (hero.title === 'Train Muay Thai in Bangkok' || hero.title === 'Train at Kontong')) {
+    hero.title = 'Train at Kontong Muay Thai';
+    hero.titleTh = 'ฝึกที่ค่ายมวยกรทอง';
+    hero.body = 'Over 35 years in Muay Thai. All levels, from the first class to a fighter.';
+    hero.bodyTh = 'มวยไทยมากว่า 35 ปี มือใหม่จนถึงนักชก';
+    hero.settingsJson = JSON.stringify({
+      chips: ['Muay Thai and kickboxing', 'All levels', 'DTV training papers'],
+      chipsTh: ['มวยไทยและคิกบ็อกซิ่ง', 'ทุกระดับ', 'เอกสาร DTV'],
+    });
+    changed = true;
+  }
+  const about = page.sections?.find((row) => row.templateType === 'split');
+  if (about && about.title === 'A neighbourhood gym') {
+    about.title = 'The Kontong gym';
+    about.titleTh = 'ค่ายกรทอง';
+    about.body = 'Pads, clinch, and a ring under one roof in Bang Sao Thong. Pay when you arrive, or pay now with PromptPay.';
+    about.bodyTh = 'เป้า คลินช์ และเวทีในค่ายที่บางเสาธง จ่ายตอนมา หรือจ่ายตอนนี้ด้วยพร้อมเพย์';
+    changed = true;
   }
   return changed;
 }
@@ -122,7 +135,7 @@ export function ensurePage(db: Store, save: () => void): PublicPage {
     return db.page;
   }
   const page: PublicPage = {
-    name: 'Muay Thai Gym',
+    name: 'Kontong Muay Thai',
     slug: 'muay-thai-gym',
     satCertified: Boolean(db.settings['satCertified']),
     dtvOffered: Boolean(db.settings['offerDtvPrograms']),
@@ -133,10 +146,10 @@ export function ensurePage(db: Store, save: () => void): PublicPage {
       { id: 'rev-2', quote: 'I booked a fan room for the week and slept after training.', quoteTh: 'จองห้องพัดลมหนึ่งสัปดาห์ นอนหลังซ้อมได้', author: 'B. Demo' },
     ],
     sections: [
-      section('hero', 1, 'Train Muay Thai in Bangkok', 'ฝึกมวยไทยในกรุงเทพฯ', 'Small classes. A bed if you want to stay.', 'คลาสไม่ใหญ่ มีที่พักถ้าอยากอยู่',
-        '{"chips":["Beginners welcome","Morning and afternoon","Stay on site"],"chipsTh":["มือใหม่มาได้","เช้าและบ่าย","พักในค่าย"]}',
+      section('hero', 1, 'Train at Kontong Muay Thai', 'ฝึกที่ค่ายมวยกรทอง', 'Over 35 years in Muay Thai. All levels, from the first class to a fighter.', 'มวยไทยมากว่า 35 ปี มือใหม่จนถึงนักชก',
+        '{"chips":["Muay Thai and kickboxing","All levels","DTV training papers"],"chipsTh":["มวยไทยและคิกบ็อกซิ่ง","ทุกระดับ","เอกสาร DTV"]}',
         [shot('img-hero', 1, 'Ring', '#e7cbb0', 'Training ring in warm light')]),
-      section('split', 2, 'A neighbourhood gym', 'ค่ายในย่านนี้', 'Pads, clinch, and a schedule you can read on your phone. Pay when you arrive, or pay now with PromptPay.', 'เป้า คลินช์ และตารางบนมือถือ จ่ายตอนมา หรือจ่ายตอนนี้ด้วยพร้อมเพย์',
+      section('split', 2, 'The Kontong gym', 'ค่ายกรทอง', 'Pads, clinch, and a ring under one roof in Bang Sao Thong. Pay when you arrive, or pay now with PromptPay.', 'เป้า คลินช์ และเวทีในค่ายที่บางเสาธง จ่ายตอนมา หรือจ่ายตอนนี้ด้วยพร้อมเพย์',
         '{"side":"right"}', [shot('img-about', 1, 'Pads', '#d7c4a8', 'Coach holding pads')]),
       section('packages', 3, 'Training passes', 'แพ็กเกจฝึก', '', '', '{}', [
         shot('img-pass', 1, 'Pass', '#efd8c4', 'Training pass'),

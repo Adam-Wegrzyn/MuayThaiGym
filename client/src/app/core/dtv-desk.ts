@@ -115,40 +115,33 @@ export function dtvPublic(db: Desk) {
 }
 
 export function dtvStart(db: Desk, source: string, save: () => void): void {
-  if (!db.settings['offerDtvPrograms']) fail('not_found');
   db.dtvFunnel = db.dtvFunnel ?? [];
   db.dtvFunnel.push({ source: source || 'direct', step: 'started' });
   save();
 }
 
-export function dtvSubmit(db: Desk, raw: Record<string, unknown>, save: () => void, charge: (amount: number, description: string) => { id: string; promptPayPayload: string | null }) {
-  if (!db.settings['offerDtvPrograms']) fail('not_found');
-  const required = ['firstName', 'lastName', 'email', 'phone', 'countryOfOrigin', 'nationality', 'plannedArrival', 'embassyCode', 'packageId'];
-  const labels: Record<string, string> = { countryOfOrigin: 'country', plannedArrival: 'arrival', embassyCode: 'embassy' };
-  for (const key of required) if (!String(raw[key] ?? '').trim()) fail(labels[key] ?? 'first_name');
-  if (!String(raw['email']).includes('@')) fail('email');
-  if (!EMBASSIES.includes(String(raw['embassyCode']))) fail('embassy');
-  if (!raw['termsAccepted']) fail('terms');
-  if (raw['currentlyInThailand'] && (!raw['currentVisaType'] || !raw['currentVisaExpiry'])) fail('current_visa');
-  const arrival = String(raw['plannedArrival']);
-  const program = db.packages.find((row) => row.id === raw['packageId'] && row.dtvEligible);
-  if (!program) fail('not_found');
-  const payment = charge(program.publicPrice, program.name);
+export function dtvSubmit(db: Desk, raw: Record<string, unknown>, save: () => void, _charge: (amount: number, description: string) => { id: string; promptPayPayload: string | null }) {
+  const name = String(raw['firstName'] ?? '').trim();
+  const email = String(raw['email'] ?? '').trim();
+  const arrival = String(raw['plannedArrival'] ?? '').trim();
+  if (!name) fail('first_name');
+  if (!email.includes('@')) fail('email');
+  if (!arrival) fail('arrival');
   const token = `demo-${Math.random().toString(36).slice(2, 8)}`;
   const row: AppRow = {
-    id: `dtv-${token}`, status: 'PaymentPending', firstName: String(raw['firstName']).trim(), lastName: String(raw['lastName']).trim(),
-    email: String(raw['email']).trim(), phone: String(raw['phone']).trim(), countryOfOrigin: String(raw['countryOfOrigin']).trim(),
-    nationality: String(raw['nationality']).trim(), dateOfBirth: '', passportNumber: '',
+    id: `dtv-${token}`, status: 'Submitted', firstName: name, lastName: '',
+    email, phone: '', countryOfOrigin: '',
+    nationality: '', dateOfBirth: '', passportNumber: '',
     passportExpiry: '', hasPassportPhoto: false, homeAddress: '', plannedArrival: arrival,
-    embassyCode: String(raw['embassyCode']), currentlyInThailand: Boolean(raw['currentlyInThailand']),
-    currentVisaType: raw['currentVisaType'] ? String(raw['currentVisaType']) : null,
-    currentVisaExpiry: raw['currentVisaExpiry'] ? String(raw['currentVisaExpiry']) : null,
+    embassyCode: 'generic', currentlyInThailand: false,
+    currentVisaType: null,
+    currentVisaExpiry: null,
     comments: raw['comments'] ? String(raw['comments']) : null,
-    programName: program.name, programNameTh: program.nameTh, sessionsPerWeek: program.sessionsPerWeek ?? null, durationDays: program.durationDays,
-    price: program.publicPrice, amountPaid: 0, paymentId: payment.id, source: raw['source'] ? String(raw['source']) : 'direct',
-    programStart: arrival, programEnd: program.durationDays ? addDays(arrival, program.durationDays - 1) : arrival,
-    token, referenceNumber: `DTV-DEMO-${token.slice(-4).toUpperCase()}`, packageId: program.id,
-    timeline: [{ fromStatus: null, toStatus: 'PaymentPending', note: 'Submitted', actor: 'student', atUtc: new Date().toISOString() }],
+    programName: 'Training papers', programNameTh: 'เอกสารการฝึก', sessionsPerWeek: null, durationDays: null,
+    price: 0, amountPaid: 0, paymentId: null, source: raw['source'] ? String(raw['source']) : 'direct',
+    programStart: arrival, programEnd: arrival,
+    token, referenceNumber: `DTV-DEMO-${token.slice(-4).toUpperCase()}`, packageId: '',
+    timeline: [{ fromStatus: null, toStatus: 'Submitted', note: 'Asked for training papers', actor: 'student', atUtc: new Date().toISOString() }],
     documents: [],
   };
   db.dtvApps = db.dtvApps ?? [];
@@ -156,7 +149,7 @@ export function dtvSubmit(db: Desk, raw: Record<string, unknown>, save: () => vo
   db.dtvFunnel = db.dtvFunnel ?? [];
   db.dtvFunnel.push({ source: row.source || 'direct', step: 'submitted' });
   save();
-  return { id: row.id, token: row.token, status: row.status, amountDue: row.price, paymentId: payment.id, promptPayPayload: payment.promptPayPayload };
+  return { id: row.id, token: row.token, status: row.status, amountDue: 0, paymentId: null, promptPayPayload: null };
 }
 
 export function dtvMarkPaid(db: Desk, paymentId: string, amount: number, save: () => void): void {
@@ -342,12 +335,6 @@ function samples(): AppRow[] {
     lettered,
     base('demo-dtv-pim', 'Pim', 'Arrived', 9000, 'los-angeles', 'instagram'),
   ];
-}
-
-function addDays(iso: string, days: number): string {
-  const [year, month, day] = iso.split('-').map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day + days));
-  return date.toISOString().slice(0, 10);
 }
 
 function fail(code: string): never {

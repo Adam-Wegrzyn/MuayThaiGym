@@ -147,7 +147,7 @@ public sealed class PageService(GymOps ops, IFileStorage files) : IPageService
             ("rooms", "Train and stay", "ฝึกและพัก", "Book a room on its own. The dates you choose are held if the room is free.", "จองห้องแยกจากแพ็กเกจ ถ้าว่างในวันที่เลือก ห้องจะถูกกันไว้", "{}"),
             ("trainers", "Coaches", "ครูฝึก", "", "", "{}"),
             ("gallery", "The gym", "ในค่าย", "", "", "{}"),
-            ("dtv", "Training documents", "เอกสารการฝึก", "If you are asking your embassy about a long stay, start with the form. The gym only prepares training papers.", "ถ้าจะถามสถานทูตเรื่องการอยู่ยาว เริ่มจากฟอร์ม ค่ายเตรียมเฉพาะเอกสารการฝึก", "{}"),
+            ("dtv", "Destination Thailand Visa", "วีซ่าอยู่ยาว DTV", "The Destination Thailand Visa is a long-stay route some students use while they train. The gym can prepare an enrollment letter, a training schedule, and a receipt. You apply yourself. Thai authorities decide the visa, and this page does not promise an approval.", "วีซ่า DTV เป็นช่องทางอยู่ยาวที่นักเรียนบางคนใช้ระหว่างมาฝึก ค่ายเตรียมหนังสือรับรอง ตารางฝึก และใบเสร็จได้ คุณยื่นเอง หน่วยงานไทยเป็นผู้ตัดสิน และหน้านี้ไม่ได้รับประกันผลวีซ่า", "{}"),
             ("faq", "Questions", "คำถาม", "", "", """{"items":[{"q":"Can I start as a beginner?","a":"Yes. Tell us when you book and the coach will keep the round simple.","qTh":"มือใหม่เริ่มได้ไหม","aTh":"ได้ บอกตอนจอง ครูจะจัดรอบให้เหมาะ"},{"q":"When do I pay?","a":"You can pay now with PromptPay, or pay the gym when you arrive.","qTh":"จ่ายเมื่อไร","aTh":"จ่ายตอนนี้ด้วยพร้อมเพย์ หรือจ่ายที่ค่ายตอนมาถึง"}]}"""),
             ("contact", "Find the gym", "มาค่าย", "", "", """{"hours":"Mon–Sat, classes 07:30 and 16:00","hoursTh":"จันทร์–เสาร์ คลาส 07:30 และ 16:00","whatsapp":""}""")
         };
@@ -165,7 +165,7 @@ public sealed class PageService(GymOps ops, IFileStorage files) : IPageService
     {
         var sections = await ops.Db.PageSections.Include(s => s.Images).Where(s => s.GymId == gym.Id).OrderBy(s => s.SortOrder).ToListAsync(ct);
         var reviews = await ops.Db.Reviews.Where(r => r.GymId == gym.Id).OrderBy(r => r.SortOrder).ToListAsync(ct);
-        var shown = owner ? sections : sections.Where(s => s.IsVisible && (s.TemplateType != "dtv" || gym.OfferDtvPrograms));
+        var shown = owner ? sections : sections.Where(s => s.IsVisible);
         return new PublicPageDto(
             gym.Name, gym.Slug, gym.SatCertified, gym.OfferDtvPrograms,
             gym.PublicRefundEn, gym.PublicRefundTh,

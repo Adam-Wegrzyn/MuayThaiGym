@@ -1,15 +1,10 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Api } from '../core/api';
 import { DTV_DISCLAIMER, DTV_UNVERIFIED } from '../core/dtv-desk';
 import { I18n } from '../core/i18n';
 
-const EMBASSIES = ['generic', 'london', 'los-angeles', 'singapore', 'paris'];
-
-interface Program { id: string; name: string; durationDays: number | null; sessionsPerWeek: number | null; publicPrice: number; }
-interface PublicDtv { offered: boolean; turnaroundEn: string; refundEn: string; programs: Program[]; }
-interface Created { id: string; token: string; amountDue: number; promptPayPayload: string | null; }
 interface Row { id: string; name: string; status: string; programName: string; referenceNumber: string; price: number; amountPaid: number; source: string | null; }
 interface Doc { id: string; kind: string; version: number; fileName: string; }
 interface Check { id?: string; titleEn: string; titleTh: string; verified: boolean; sourceUrl: string | null; lastReviewed: string | null; }
@@ -34,55 +29,22 @@ interface Settings {
   template: `
     <div class="phone"><div class="page">
       <p class="kicker"><a routerLink="/g/{{ slug }}">Camp</a></p>
-      <h1>DTV training program</h1>
+      <h1>Training papers</h1>
       <div class="banner">{{ disclaimer }}</div>
       <p class="muted">{{ unverified }}</p>
-      @if (info(); as page) {
-        @if (!page.offered) { <p class="empty">This gym is not offering DTV programs.</p> }
-        @else if (done(); as result) {
-          <h2>Application received</h2>
-          <p>Payment is still open. The spot in the program is requested, not a visa.</p>
-          <div class="money">{{ i18n.baht(result.amountDue) }}</div>
-          @if (result.promptPayPayload) { <p class="muted">{{ result.promptPayPayload }}</p> }
-          <a class="btn" [routerLink]="['/g', slug, 'dtv', result.token]">See status</a>
-        } @else {
-          <p>{{ page.turnaroundEn }}</p>
-          <label class="field">Program
-            <select [(ngModel)]="packageId">
-              @for (item of page.programs; track item.id) {
-                <option [value]="item.id">{{ item.name }} · {{ item.sessionsPerWeek || '—' }} / week · {{ i18n.baht(item.publicPrice) }}</option>
-              }
-            </select>
-          </label>
-          <label class="field">First name <input [(ngModel)]="firstName" /></label>
-          <label class="field">Last name <input [(ngModel)]="lastName" /></label>
-          <label class="field">Email <input [(ngModel)]="email" type="email" /></label>
-          <label class="field">Phone with country code <input [(ngModel)]="phone" placeholder="+1-000-000-0101" /></label>
-          <label class="field">Country of origin <input [(ngModel)]="country" /></label>
-          <label class="field">Nationality <input [(ngModel)]="nationality" /></label>
-          <label class="field">Planned arrival <input type="date" [(ngModel)]="arrival" /></label>
-          <label class="field">Embassy or consulate
-            <select [(ngModel)]="embassy">
-              @for (item of embassies; track item) { <option [value]="item">{{ embassyName(item) }}</option> }
-            </select>
-          </label>
-          <label class="field">Currently in Thailand
-            <select [(ngModel)]="inThai">
-              <option [ngValue]="false">No</option>
-              <option [ngValue]="true">Yes</option>
-            </select>
-          </label>
-          @if (inThai) {
-            <label class="field">Current visa type <input [(ngModel)]="visaType" /></label>
-            <label class="field">Current visa expiry <input type="date" [(ngModel)]="visaExpiry" /></label>
-          }
-          <label class="field">Questions <textarea [(ngModel)]="comments"></textarea></label>
-          <p>{{ page.refundEn }}</p>
-          <label class="checkline"><input type="checkbox" [(ngModel)]="terms" /> I accept the gym's letter timing and refund policy. This is not a visa approval.</label>
-          @if (error()) { <div class="banner">{{ error() }}</div> }
-          <button class="btn" type="button" [disabled]="busy()" (click)="submit()">Submit and pay</button>
-        }
-      } @else { <p class="empty">Loading</p> }
+      <p>The gym can prepare an enrollment letter, a schedule, and a receipt. You apply for the visa yourself. This note does not approve anything, and nothing is charged here.</p>
+      @if (done()) {
+        <h2>Request sent</h2>
+        <p>The gym has your name and email. Bring the rest of the details when you talk to them.</p>
+        <a class="btn" [routerLink]="['/g', slug]">Back to the gym</a>
+      } @else {
+        <label class="field">Name <input [(ngModel)]="firstName" /></label>
+        <label class="field">Email <input [(ngModel)]="email" type="email" /></label>
+        <label class="field">When you hope to arrive <input type="date" [(ngModel)]="arrival" /></label>
+        <label class="field">Note <textarea [(ngModel)]="comments" placeholder="How long you hope to train"></textarea></label>
+        @if (error()) { <div class="banner">{{ error() }}</div> }
+        <button class="btn" type="button" [disabled]="busy()" (click)="submit()">Send</button>
+      }
     </div></div>
   `,
 })
@@ -92,63 +54,30 @@ export class DtvApplyPage {
   private readonly route = inject(ActivatedRoute);
   readonly disclaimer = DTV_DISCLAIMER;
   readonly unverified = DTV_UNVERIFIED;
-  readonly embassies = EMBASSIES;
   slug = '';
-  readonly info = signal<PublicDtv | null>(null);
-  readonly done = signal<Created | null>(null);
+  readonly done = signal(false);
   readonly error = signal('');
   readonly busy = signal(false);
-  packageId = '';
   firstName = '';
-  lastName = '';
   email = '';
-  phone = '';
-  country = '';
-  nationality = '';
   arrival = '';
-  embassy = 'generic';
-  inThai = false;
-  visaType = '';
-  visaExpiry = '';
   comments = '';
-  terms = false;
-  private started = false;
-
-  embassyName(code: string): string {
-    const names: Record<string, string> = { generic: 'No specific embassy', london: 'London', 'los-angeles': 'Los Angeles', singapore: 'Singapore', paris: 'Paris' };
-    return names[code] ?? code;
-  }
 
   constructor() {
-    document.title = 'DTV training program';
+    document.title = 'Training papers';
     this.i18n.bind('student');
     this.slug = this.route.snapshot.paramMap.get('slug') ?? '';
-    const src = this.route.snapshot.queryParamMap.get('src');
-    if (src) sessionStorage.setItem('camp-src', src);
-    void this.api.get<PublicDtv>(`/api/public/${this.slug}/dtv`).then((row) => {
-      this.info.set(row);
-      this.packageId = row.programs[0]?.id ?? '';
-    }).catch((err) => this.error.set(String(err instanceof Error ? err.message : err)));
   }
 
   async submit(): Promise<void> {
-    if (!this.started) {
-      this.started = true;
-      const src = sessionStorage.getItem('camp-src') ?? '';
-      await this.api.post(`/api/public/${this.slug}/dtv/start?src=${encodeURIComponent(src)}`).catch(() => undefined);
-    }
     this.busy.set(true);
     this.error.set('');
     try {
       const src = sessionStorage.getItem('camp-src') ?? '';
-      const created = await this.api.post<Created>(`/api/public/${this.slug}/dtv/applications`, {
-        firstName: this.firstName, lastName: this.lastName, email: this.email, phone: this.phone,
-        countryOfOrigin: this.country, nationality: this.nationality,
-        plannedArrival: this.arrival, embassyCode: this.embassy, currentlyInThailand: this.inThai,
-        currentVisaType: this.visaType, currentVisaExpiry: this.visaExpiry, comments: this.comments,
-        termsAccepted: this.terms, packageId: this.packageId, source: src,
+      await this.api.post(`/api/public/${this.slug}/dtv/applications`, {
+        firstName: this.firstName, email: this.email, plannedArrival: this.arrival, comments: this.comments, source: src,
       });
-      this.done.set(created);
+      this.done.set(true);
     } catch (err) {
       this.error.set(this.explain(err));
     } finally {
@@ -159,11 +88,9 @@ export class DtvApplyPage {
   private explain(err: unknown): string {
     const code = err instanceof Error ? err.message : '';
     const map: Record<string, string> = {
-      terms: 'Accept the gym letter timing and refund policy to continue.',
-      current_visa: 'If you are in Thailand, add the current visa type and expiry.',
       email: 'Enter an email address.',
-      first_name: 'First and last name are required.',
-      sat_required: 'This gym has not switched on DTV programs.',
+      first_name: 'Add your name.',
+      arrival: 'Add the date you hope to arrive.',
     };
     return map[code] ?? 'Check the form and try again.';
   }

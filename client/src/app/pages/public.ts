@@ -20,10 +20,24 @@ interface Checkout { passToken: string; amountDue: number; promptPayPayload: str
   imports: [FormsModule, RouterLink, Qr],
   template: `
     <div class="phone promo"><div class="page">
-      <div class="top">
-        <div class="brand">{{ page()?.name || 'Camp' }}</div>
-        <button class="lang" type="button" (click)="i18n.toggle()">{{ i18n.lang() === 'th' ? 'EN' : 'TH' }}</button>
-      </div>
+      <header class="site-bar">
+        <div class="bar-row">
+          <div class="brand">{{ page()?.name || 'Camp' }}</div>
+          <div class="top-actions">
+            <button class="lang" type="button" (click)="i18n.toggle()">{{ i18n.lang() === 'th' ? 'EN' : 'TH' }}</button>
+            <button class="burger" type="button" [attr.aria-expanded]="menu()" aria-label="Menu" (click)="menu.set(!menu())">
+              <span></span><span></span><span></span>
+            </button>
+          </div>
+        </div>
+        @if (menu()) {
+          <nav class="site-menu">
+            @for (item of links(); track item.id) {
+              <button type="button" (click)="jump(item.id)">{{ item.label }}</button>
+            }
+          </nav>
+        }
+      </header>
       @if (api.desk()) {
         <section class="card">
           <p class="kicker">Demo</p>
@@ -35,7 +49,7 @@ interface Checkout { passToken: string; amountDue: number; promptPayPayload: str
       @for (section of page()?.sections ?? []; track section.id) {
         @switch (section.templateType) {
           @case ('hero') {
-            <section class="hero-block">
+            <section class="hero-block" id="top">
               @if (heroShot(section); as shot) {
                 <img [src]="shot.url" [alt]="shot.altText" [style.object-position]="focus(shot)" />
               }
@@ -61,7 +75,7 @@ interface Checkout { passToken: string; amountDue: number; promptPayPayload: str
             </section>
           }
           @case ('gallery') {
-            <section>
+            <section id="gallery">
               <h2>{{ text(section, 'title') }}</h2>
               <div class="gallery">
                 @for (shot of photos(section); track shot.id) {
@@ -71,7 +85,7 @@ interface Checkout { passToken: string; amountDue: number; promptPayPayload: str
             </section>
           }
           @case ('trainers') {
-            <section>
+            <section id="trainers">
               <h2>{{ text(section, 'title') }}</h2>
               @for (person of trainers(section); track person.name) {
                 <article class="card">
@@ -140,14 +154,20 @@ interface Checkout { passToken: string; amountDue: number; promptPayPayload: str
             </section>
           }
           @case ('dtv') {
-            <section class="card">
+            <section class="card" id="dtv">
+              <p class="kicker">DTV</p>
+              @if (photos(section)[0]; as shot) { <img class="card-photo" [src]="shot.url" [alt]="shot.altText" [style.object-position]="focus(shot)" /> }
               <h2>{{ text(section, 'title') }}</h2>
               <p>{{ text(section, 'body') }}</p>
-              <a class="btn ink" [routerLink]="['/g', slug, 'dtv']" [queryParams]="srcQuery()">DTV</a>
+              <ul class="points">
+                @for (point of dtvPoints(); track point) { <li>{{ point }}</li> }
+              </ul>
+              <p class="muted">{{ i18n.t('dtvUnverified') }}</p>
+              <a class="btn ink" [routerLink]="['/g', slug, 'dtv']" [queryParams]="srcQuery()">{{ i18n.t('dtvPapers') }}</a>
             </section>
           }
           @case ('faq') {
-            <section>
+            <section id="faq">
               <h2>{{ text(section, 'title') }}</h2>
               @for (item of faqs(section); track item.q) {
                 <article class="card"><h2>{{ item.q }}</h2><p>{{ item.a }}</p></article>
@@ -261,6 +281,7 @@ export class PublicPage implements OnDestroy {
   readonly busy = signal(false);
   readonly savedPass = signal(sessionStorage.getItem('camp-pass'));
   readonly light = signal<PageImage | null>(null);
+  readonly menu = signal(false);
   readonly heroIndex = signal(0);
   readonly pack = signal<Pack | null>(null);
   readonly room = signal<Room | null>(null);
@@ -304,7 +325,7 @@ export class PublicPage implements OnDestroy {
   chips(section: PageSection): string[] {
     const json = this.json(section);
     const list = this.i18n.lang() === 'th' ? json['chipsTh'] : json['chips'];
-    return Array.isArray(list) ? list.map(String).slice(0, 3) : [];
+    return Array.isArray(list) ? list.map(String).slice(0, 4) : [];
   }
   side(section: PageSection): string { return String(this.json(section)['side'] ?? 'right'); }
   faqs(section: PageSection): { q: string; a: string }[] {
@@ -345,6 +366,49 @@ export class PublicPage implements OnDestroy {
   classesOn(): ClassRow[] { return (this.home()?.upcoming ?? []).filter((row) => row.date === this.selected() && row.status === 'Scheduled'); }
   slotsOn(): Slot[] { return (this.home()?.slots ?? []).filter((row) => row.date === this.selected()); }
   freeRooms(): Room[] { return (this.home()?.rooms ?? []).filter((room) => room.free !== false); }
+  links(): { id: string; label: string }[] {
+    const names: Record<string, { id: string; th: string; en: string }> = {
+      packages: { id: 'packages', th: 'แพ็กเกจ', en: 'Training' },
+      schedule: { id: 'schedule', th: 'ตาราง', en: 'Schedule' },
+      rooms: { id: 'rooms', th: 'ที่พัก', en: 'Stay' },
+      trainers: { id: 'trainers', th: 'ครูฝึก', en: 'Coaches' },
+      gallery: { id: 'gallery', th: 'รูป', en: 'Photos' },
+      dtv: { id: 'dtv', th: 'DTV', en: 'DTV' },
+      faq: { id: 'faq', th: 'คำถาม', en: 'Questions' },
+      contact: { id: 'contact', th: 'มาค่าย', en: 'Find the gym' },
+    };
+    const thai = this.i18n.lang() === 'th';
+    return (this.page()?.sections ?? [])
+      .filter((section) => names[section.templateType])
+      .map((section) => {
+        const item = names[section.templateType];
+        return { id: item.id, label: thai ? item.th : item.en };
+      });
+  }
+  jump(id: string): void {
+    this.menu.set(false);
+    window.setTimeout(() => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const top = el.getBoundingClientRect().top + window.scrollY - 72;
+      window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+    }, 40);
+  }
+  dtvPoints(): string[] {
+    return this.i18n.lang() === 'th'
+      ? [
+        'อยู่ยาว โดยให้การฝึกเป็นเหตุผลที่บอกสถานทูต',
+        'ค่ายเตรียมเอกสารการฝึก คุณยื่นเองที่ thaievisa.go.th',
+        'กฎแต่ละสถานทูตไม่เหมือนกัน และเปลี่ยนได้',
+        'หน้านี้ไม่ได้รับประกันว่าจะได้วีซ่า',
+      ]
+      : [
+        'A longer stay, with training as the reason you give your embassy',
+        'The gym prepares training papers. You apply yourself on thaievisa.go.th',
+        'Embassy rules differ and can change',
+        'Nothing on this page promises that a visa will be issued',
+      ];
+  }
   go(target: string): void {
     if (target === 'dtv') { void this.router.navigate(['/g', this.slug, 'dtv']); return; }
     document.getElementById(target === 'stay' ? 'rooms' : target)?.scrollIntoView({ behavior: 'smooth' });

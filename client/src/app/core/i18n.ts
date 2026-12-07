@@ -65,6 +65,7 @@ const dict: Record<string, Record<Lang, string>> = {
   'bucket.private': { th: 'ส่วนตัว', en: 'Privates' },
   'bucket.room': { th: 'ห้องพัก', en: 'Rooms' },
   dtv: { th: 'ดีทีวี', en: 'DTV' },
+  dtvPapers: { th: 'ถามเรื่องเอกสาร', en: 'Ask about training papers' },
   dtvOffer: { th: 'เปิดโปรแกรม DTV', en: 'Offer DTV programs' },
   dtvSat: { th: 'เจ้าของกรอกเลขใบรับรองเอง', en: 'Owner enters a certificate number' },
   dtvSatNo: { th: 'เลขใบรับรอง', en: 'Certificate number' },

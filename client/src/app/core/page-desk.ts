@@ -43,6 +43,7 @@ const stock: Record<string, { file: string; x: number; y: number; alt: string }>
   'img-g4': { file: 'group.jpg', x: 42, y: 46, alt: 'Coach catching a kick' },
   'img-g5': { file: 'drill.jpg', x: 48, y: 40, alt: 'Pad drill in the open' },
   'img-g6': { file: 'train.jpg', x: 48, y: 38, alt: 'High kick during training' },
+  'img-dtv': { file: 'lamai.jpg', x: 48, y: 46, alt: 'A Muay Thai bout at night' },
 };
 
 function shot(id: string, order: number, label: string, color: string, alt: string): PageImage {
@@ -76,9 +77,46 @@ function fillStock(page: PublicPage): boolean {
   return changed;
 }
 
+const oldDtv = 'If you are asking your embassy about a long stay, start with the form. The gym only prepares training papers.';
+const dtvBody = 'The Destination Thailand Visa is a long-stay route some students use while they train. The gym can prepare an enrollment letter, a training schedule, and a receipt. You apply yourself. Thai authorities decide the visa, and this page does not promise an approval.';
+const dtvBodyTh = 'วีซ่า DTV เป็นช่องทางอยู่ยาวที่นักเรียนบางคนใช้ระหว่างมาฝึก ค่ายเตรียมหนังสือรับรอง ตารางฝึก และใบเสร็จได้ คุณยื่นเอง หน่วยงานไทยเป็นผู้ตัดสิน และหน้านี้ไม่ได้รับประกันผลวีซ่า';
+
+function ensureDtvStory(page: PublicPage): boolean {
+  let changed = false;
+  const section = page.sections?.find((row) => row.templateType === 'dtv');
+  if (section) {
+    if (!section.body || section.body === oldDtv) {
+      section.title = 'Destination Thailand Visa';
+      section.titleTh = 'วีซ่าอยู่ยาว DTV';
+      section.body = dtvBody;
+      section.bodyTh = dtvBodyTh;
+      section.isVisible = true;
+      changed = true;
+    }
+    if (!section.images?.length) {
+      section.images = [shot('img-dtv', 1, 'DTV', '#e7cbb0', 'A Muay Thai bout at night')];
+      changed = true;
+    }
+  }
+  const hero = page.sections?.find((row) => row.templateType === 'hero');
+  if (hero) {
+    let json: { chips?: string[]; chipsTh?: string[] } = {};
+    try { json = JSON.parse(hero.settingsJson || '{}'); } catch { json = {}; }
+    const chips = Array.isArray(json.chips) ? json.chips.map(String) : [];
+    const chipsTh = Array.isArray(json.chipsTh) ? json.chipsTh.map(String) : [];
+    if (!chips.includes('DTV training papers')) {
+      json.chips = [...chips, 'DTV training papers'].slice(0, 4);
+      json.chipsTh = [...chipsTh, 'เอกสาร DTV'].slice(0, 4);
+      hero.settingsJson = JSON.stringify(json);
+      changed = true;
+    }
+  }
+  return changed;
+}
+
 export function ensurePage(db: Store, save: () => void): PublicPage {
   if (db.page?.sections?.length) {
-    if (fillStock(db.page)) save();
+    if (fillStock(db.page) || ensureDtvStory(db.page)) save();
     return db.page;
   }
   const page: PublicPage = {
@@ -127,7 +165,7 @@ export function ensurePage(db: Store, save: () => void): PublicPage {
         shot('img-g5', 5, 'Mats', '#d8c3a5', 'Mats'),
         shot('img-g6', 6, 'Door', '#efe6d6', 'Front door'),
       ]),
-      section('dtv', 8, 'Training documents', 'เอกสารการฝึก', 'If you are asking your embassy about a long stay, start with the form. The gym only prepares training papers.', 'ถ้าจะถามสถานทูตเรื่องอยู่ยาว เริ่มที่ฟอร์ม ค่ายเตรียมเฉพาะเอกสารการฝึก', '{}', []),
+      section('dtv', 8, 'Destination Thailand Visa', 'วีซ่าอยู่ยาว DTV', dtvBody, dtvBodyTh, '{}', [shot('img-dtv', 1, 'DTV', '#e7cbb0', 'A Muay Thai bout at night')]),
       section('faq', 9, 'Questions', 'คำถาม', '', '', '{"items":[{"q":"Can I start as a beginner?","a":"Yes. Tell us when you book and the coach will keep the round simple.","qTh":"มือใหม่เริ่มได้ไหม","aTh":"ได้ บอกตอนจอง ครูจะจัดรอบให้เหมาะ"},{"q":"When do I pay?","a":"Pay now with PromptPay, or pay the gym when you arrive.","qTh":"จ่ายเมื่อไร","aTh":"จ่ายตอนนี้ด้วยพร้อมเพย์ หรือจ่ายที่ค่ายตอนมาถึง"}]}', []),
       section('contact', 10, 'Find the gym', 'มาค่าย', '', '', '{"hours":"Mon–Sat, classes 07:30 and 16:00","hoursTh":"จันทร์–เสาร์ คลาส 07:30 และ 16:00","whatsapp":"+10000000199"}', []),
     ],
@@ -149,7 +187,7 @@ export function readPage(db: Store, owner: boolean): PublicPage {
   page.dtvOffered = Boolean(db.settings['offerDtvPrograms']) && Boolean(db.settings['dtvOwnerChoice']);
   return {
     ...page,
-    sections: owner ? page.sections : page.sections.filter((row) => row.isVisible && (row.templateType !== 'dtv' || page.dtvOffered)).map((row) => ({
+    sections: owner ? page.sections : page.sections.filter((row) => row.isVisible).map((row) => ({
       ...row,
       images: row.images.filter((image) => !!image.url),
     })),

@@ -5,8 +5,8 @@ export const DTV_UNVERIFIED_TH = 'ยังไม่ได้ตรวจสอ�
 
 const CHECKLIST = [
   ['Valid passport, with at least 6 months remaining', 'หนังสือเดินทางที่ใช้ได้ เหลืออายุอย่างน้อย 6 เดือน'],
-  ['Passport photo', 'รูปถ่ายหนังสือเดินทาง'],
-  ['Enrollment letter from an SAT-certified gym', 'หนังสือรับรองจากค่ายที่ได้รับการรับรอง SAT'],
+  ['A photograph that meets the embassy photo rules', 'รูปถ่ายตามกฎของสถานทูต'],
+  ['Enrollment letter from the gym', 'หนังสือรับรองจากค่าย'],
   ['Proof of payment', 'หลักฐานการชำระเงิน'],
   ['Proof of funds', 'หลักฐานเงินในบัญชี'],
   ['Police clearance certificate (reportedly required since 31 Aug 2026)', 'หนังสือรับรองความประพฤติ (มีรายงานว่าเริ่มใช้ตั้งแต่ 31 ส.ค. 2026)'],
@@ -64,6 +64,7 @@ export function ensureDtv(db: Desk, save: () => void): void {
       satCertified: false,
       satCertificateNumber: '',
       offerDtvPrograms: false,
+      dtvOwnerChoice: false,
       legalName: 'Muay Thai Gym',
       signatoryName: '',
       dtvTurnaroundEn: 'The gym aims to prepare the letter within 3 working days after payment. This is the gym\'s own target, not an embassy rule.',
@@ -74,20 +75,19 @@ export function ensureDtv(db: Desk, save: () => void): void {
     });
     changed = true;
   }
+  if (!settings['dtvOwnerChoice']) {
+    if (settings['satCertified'] || settings['satCertificateNumber'] || settings['offerDtvPrograms']) {
+      settings['satCertified'] = false;
+      settings['satCertificateNumber'] = '';
+      settings['offerDtvPrograms'] = false;
+      changed = true;
+    }
+  }
   if (changed) save();
 }
 
 export function armOwnerDtvDemo(db: Desk, save: () => void): void {
   ensureDtv(db, save);
-  if (!db.packages.some((row) => row.id === 'p-6')) {
-    db.packages.push({
-      id: 'p-6', name: '6 Months', nameTh: '6 เดือน', durationDays: 180, publicPrice: 48000,
-      isActive: true, sortOrder: 7, dtvEligible: true, sessionsPerWeek: 5,
-    });
-  }
-  db.settings['offerDtvPrograms'] = true;
-  db.settings['satCertified'] = false;
-  db.settings['satCertificateNumber'] = '';
   if (!db.dtvApps) {
     db.dtvApps = samples();
     db.dtvFunnel = [
@@ -124,14 +124,13 @@ export function dtvStart(db: Desk, source: string, save: () => void): void {
 export function dtvSubmit(db: Desk, raw: Record<string, unknown>, save: () => void, charge: (amount: number, description: string) => { id: string; promptPayPayload: string | null }) {
   if (!db.settings['offerDtvPrograms']) fail('not_found');
   const required = ['firstName', 'lastName', 'email', 'phone', 'countryOfOrigin', 'nationality', 'plannedArrival', 'embassyCode', 'packageId'];
-  for (const key of required) if (!String(raw[key] ?? '').trim()) fail(key === 'dateOfBirth' ? 'date_of_birth' : key === 'passportNumber' ? 'passport_number' : key === 'passportExpiry' ? 'passport_expiry' : key === 'countryOfOrigin' ? 'country' : key === 'homeAddress' ? 'address' : key === 'plannedArrival' ? 'arrival' : key === 'embassyCode' ? 'embassy' : 'first_name');
+  const labels: Record<string, string> = { countryOfOrigin: 'country', plannedArrival: 'arrival', embassyCode: 'embassy' };
+  for (const key of required) if (!String(raw[key] ?? '').trim()) fail(labels[key] ?? 'first_name');
   if (!String(raw['email']).includes('@')) fail('email');
   if (!EMBASSIES.includes(String(raw['embassyCode']))) fail('embassy');
   if (!raw['termsAccepted']) fail('terms');
   if (raw['currentlyInThailand'] && (!raw['currentVisaType'] || !raw['currentVisaExpiry'])) fail('current_visa');
   const arrival = String(raw['plannedArrival']);
-  const expiry = String(raw['passportExpiry'] ?? '');
-  if (expiry && expiry < addMonths(arrival, 6)) fail('passport_window');
   const program = db.packages.find((row) => row.id === raw['packageId'] && row.dtvEligible);
   if (!program) fail('not_found');
   const payment = charge(program.publicPrice, program.name);
@@ -272,6 +271,7 @@ export function dtvSaveSettings(db: Desk, raw: Record<string, unknown>, save: ()
     dtvRefundEn: raw['dtvRefundEn'] ?? '',
     dtvRefundTh: raw['dtvRefundTh'] ?? '',
     passportRetentionDays: Number(raw['passportRetentionDays'] ?? 90),
+    dtvOwnerChoice: true,
   });
   save();
   return dtvSettings(db);
@@ -307,12 +307,10 @@ function letter(db: Desk, row: AppRow): string {
     'Enrollment letter',
     `${row.firstName} ${row.lastName}`,
     `Nationality: ${row.nationality}`,
-    `Passport: ${row.passportNumber}`,
     `Program: ${row.programName}`,
     `Dates: ${row.programStart} - ${row.programEnd}`,
     `Sessions per week: ${row.sessionsPerWeek ?? '-'}`,
     `Paid: ${row.amountPaid || row.price} THB`,
-    `SAT certificate: ${db.settings['satCertificateNumber'] || ''}`,
     `Signatory: ${db.settings['signatoryName'] || ''}`,
     '',
     DTV_DISCLAIMER,
@@ -325,31 +323,25 @@ function receipt(db: Desk, row: AppRow): string {
 }
 
 function samples(): AppRow[] {
-  const base = (token: string, first: string, passport: string, status: string, paid: number, embassy: string, source: string): AppRow => ({
+  const base = (token: string, first: string, status: string, paid: number, embassy: string, source: string): AppRow => ({
     id: `dtv-${token}`, status, firstName: first, lastName: 'Demo', email: `${first.toLowerCase()}.demo@example.com`, phone: '+1-000-000-0101',
-    countryOfOrigin: 'Sampleland', nationality: 'Sampleland', dateOfBirth: '1992-02-02', passportNumber: passport, passportExpiry: '2031-01-01',
-    hasPassportPhoto: false, homeAddress: '1 Demo Street, Sample City', plannedArrival: '2026-08-01', embassyCode: embassy,
+    countryOfOrigin: 'Sampleland', nationality: 'Sampleland', dateOfBirth: '', passportNumber: '', passportExpiry: '',
+    hasPassportPhoto: false, homeAddress: '', plannedArrival: '2026-08-01', embassyCode: embassy,
     currentlyInThailand: false, currentVisaType: null, currentVisaExpiry: null, comments: null,
-    programName: '6 Months', programNameTh: '6 เดือน', sessionsPerWeek: 5, durationDays: 180, price: 48000, amountPaid: paid,
-    paymentId: paid ? `pay-${token}` : `pay-${token}`, source, programStart: '2026-08-01', programEnd: '2027-01-27',
-    token, referenceNumber: `DTV-${token.toUpperCase()}`, packageId: 'p-6',
+    programName: '1 Month', programNameTh: '1 เดือน', sessionsPerWeek: 5, durationDays: 30, price: 9000, amountPaid: paid,
+    paymentId: `pay-${token}`, source, programStart: '2026-08-01', programEnd: '2026-08-30',
+    token, referenceNumber: `DTV-${token.toUpperCase()}`, packageId: 'p-month',
     timeline: [{ fromStatus: null, toStatus: status, note: 'Demo', actor: 'owner', atUtc: '2026-11-01T00:00:00Z' }],
     documents: [],
   });
-  const lettered = base('demo-dtv-ken', 'Ken', 'X0000003', 'LetterIssued', 48000, 'singapore', 'instagram');
-  lettered.documents.push({ id: 'doc-ken', kind: 'letter', version: 1, fileName: 'DTV-DEMO-DTV-KEN-v1.pdf', atUtc: '2026-11-02T00:00:00Z', body: 'Enrollment letter\nKen Demo\nPassport: X0000003\nProgram: 6 Months\n' + DTV_DISCLAIMER });
+  const lettered = base('demo-dtv-ken', 'Ken', 'LetterIssued', 9000, 'singapore', 'instagram');
+  lettered.documents.push({ id: 'doc-ken', kind: 'letter', version: 1, fileName: 'DTV-DEMO-DTV-KEN-v1.pdf', atUtc: '2026-11-02T00:00:00Z', body: 'Enrollment letter\nKen Demo\nProgram: 1 Month\n' + DTV_DISCLAIMER });
   return [
-    base('demo-dtv-narin', 'Narin', 'X0000001', 'PaymentPending', 0, 'london', 'instagram'),
-    base('demo-dtv-suda', 'Suda', 'X0000002', 'DocumentsInProgress', 48000, 'paris', 'direct'),
+    base('demo-dtv-narin', 'Narin', 'PaymentPending', 0, 'london', 'instagram'),
+    base('demo-dtv-suda', 'Suda', 'DocumentsInProgress', 9000, 'paris', 'direct'),
     lettered,
-    base('demo-dtv-pim', 'Pim', 'X0000004', 'Arrived', 48000, 'los-angeles', 'instagram'),
+    base('demo-dtv-pim', 'Pim', 'Arrived', 9000, 'los-angeles', 'instagram'),
   ];
-}
-
-function addMonths(iso: string, months: number): string {
-  const [year, month, day] = iso.split('-').map(Number);
-  const date = new Date(Date.UTC(year, month - 1 + months, day));
-  return date.toISOString().slice(0, 10);
 }
 
 function addDays(iso: string, days: number): string {

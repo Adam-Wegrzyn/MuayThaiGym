@@ -730,10 +730,6 @@ export function deskHandle(path: string, method: string, rawBody: BodyInit | nul
     if (method === 'POST' && rest === 'room-bookings') return bookRoom(db, JSON.parse(String(rawBody ?? '{}')));
     if (method === 'GET' && rest === 'dtv') return dtvPublic(db);
     if (method === 'POST' && rest === 'dtv/start') { dtvStart(db, url.searchParams.get('src') ?? '', () => save(db)); return {}; }
-    const passportMatch = rest.match(/^dtv\/applications\/([^/]+)\/passport$/);
-    if (method === 'POST' && passportMatch) {
-      fail('not_found');
-    }
     if (method === 'POST' && rest === 'dtv/applications') return dtvSubmit(db, JSON.parse(String(rawBody ?? '{}')), () => save(db), (amount, description) => {
       const payment = charge('dtv', null, null, description, amount, 'Public', 'package', description);
       db.payments.push(payment);

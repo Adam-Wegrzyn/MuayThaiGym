@@ -79,9 +79,8 @@ export function ensurePage(db: Store, save: () => void): PublicPage {
 
 export function readPage(db: Store, owner: boolean): PublicPage {
   const page = ensurePage(db, () => undefined);
-  const demoCert = String(db.settings['satCertificateNumber'] ?? '') === 'SAT-DEMO-0000';
-  page.satCertified = Boolean(db.settings['satCertified']) && !demoCert;
-  page.dtvOffered = Boolean(db.settings['offerDtvPrograms']);
+  page.satCertified = false;
+  page.dtvOffered = Boolean(db.settings['offerDtvPrograms']) && Boolean(db.settings['dtvOwnerChoice']);
   return {
     ...page,
     sections: owner ? page.sections : page.sections.filter((row) => row.isVisible && (row.templateType !== 'dtv' || page.dtvOffered)).map((row) => ({

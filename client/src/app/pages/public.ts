@@ -32,7 +32,6 @@ interface Checkout { passToken: string; amountDue: number; promptPayPayload: str
           <button class="btn" type="button" (click)="demo('student')">{{ i18n.t('tryStudent') }}</button>
         </section>
       }
-      @if (page()?.satCertified) { <p class="pill">SAT</p> }
       @for (section of page()?.sections ?? []; track section.id) {
         @switch (section.templateType) {
           @case ('hero') {

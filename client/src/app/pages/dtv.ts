@@ -60,7 +60,6 @@ interface Settings {
           <label class="field">Phone with country code <input [(ngModel)]="phone" placeholder="+1-000-000-0101" /></label>
           <label class="field">Country of origin <input [(ngModel)]="country" /></label>
           <label class="field">Nationality <input [(ngModel)]="nationality" /></label>
-          <p class="muted">This demo does not ask for or keep a passport number, date of birth, home address, or passport photo.</p>
           <label class="field">Planned arrival <input type="date" [(ngModel)]="arrival" /></label>
           <label class="field">Embassy or consulate
             <select [(ngModel)]="embassy">
@@ -106,10 +105,6 @@ export class DtvApplyPage {
   phone = '';
   country = '';
   nationality = '';
-  dob = '';
-  passport = '';
-  passportExpiry = '';
-  address = '';
   arrival = '';
   embassy = 'generic';
   inThai = false;
@@ -117,7 +112,6 @@ export class DtvApplyPage {
   visaExpiry = '';
   comments = '';
   terms = false;
-  file: File | null = null;
   private started = false;
 
   embassyName(code: string): string {
@@ -149,8 +143,7 @@ export class DtvApplyPage {
       const src = sessionStorage.getItem('camp-src') ?? '';
       const created = await this.api.post<Created>(`/api/public/${this.slug}/dtv/applications`, {
         firstName: this.firstName, lastName: this.lastName, email: this.email, phone: this.phone,
-        countryOfOrigin: this.country, nationality: this.nationality, dateOfBirth: this.dob,
-        passportNumber: '', passportExpiry: this.passportExpiry, homeAddress: '',
+        countryOfOrigin: this.country, nationality: this.nationality,
         plannedArrival: this.arrival, embassyCode: this.embassy, currentlyInThailand: this.inThai,
         currentVisaType: this.visaType, currentVisaExpiry: this.visaExpiry, comments: this.comments,
         termsAccepted: this.terms, packageId: this.packageId, source: src,
@@ -166,7 +159,6 @@ export class DtvApplyPage {
   private explain(err: unknown): string {
     const code = err instanceof Error ? err.message : '';
     const map: Record<string, string> = {
-      passport_window: 'Passport expiry must be at least 6 months after the planned arrival.',
       terms: 'Accept the gym letter timing and refund policy to continue.',
       current_visa: 'If you are in Thailand, add the current visa type and expiry.',
       email: 'Enter an email address.',
@@ -327,7 +319,7 @@ export class DtvListPage {
       <div class="banner">{{ i18n.t('dtvDisclaimer') }}</div>
       <p>{{ item.referenceNumber }} · {{ i18n.status(item.status) }}</p>
       <p>{{ i18n.lang() === 'th' ? item.programNameTh : item.programName }} · {{ i18n.baht(item.amountPaid) }} / {{ i18n.baht(item.price) }}</p>
-      <p>{{ item.email }} · {{ item.phone }} · {{ item.nationality }} · {{ item.passportNumber }}</p>
+      <p>{{ item.email }} · {{ item.phone }} · {{ item.nationality }}</p>
       <p>{{ embassyName(item.embassyCode) }} · {{ item.programStart }} – {{ item.programEnd }}</p>
       <p class="section-title">{{ i18n.t('dtvNote') }}</p>
       @for (event of item.timeline; track event.atUtc + event.toStatus) {
@@ -343,7 +335,6 @@ export class DtvListPage {
       <button class="btn ink" type="button" (click)="change()">{{ i18n.t('dtvChange') }}</button>
       <button class="btn" type="button" (click)="issue()">{{ i18n.t('dtvIssue') }}</button>
       <button class="btn ghost" type="button" (click)="extra()">{{ i18n.t('dtvExtra') }}</button>
-      <button class="btn ghost" type="button" (click)="wipe()">{{ i18n.t('dtvDeletePassport') }}</button>
       @if (saved()) { <div class="banner ok">{{ i18n.t('saved') }}</div> }
       @if (error()) { <div class="banner">{{ error() }}</div> }
       <p class="section-title">{{ i18n.t('dtvUnverified') }}</p>
@@ -387,13 +378,6 @@ export class DtvDetailPage {
   async extra(): Promise<void> {
     await this.send(`/status`, { status: 'ExtraDocumentsRequested', note: this.note || 'Extra documents' });
   }
-  async wipe(): Promise<void> {
-    const id = this.row()?.id;
-    if (!id) return;
-    await this.api.delete(`/api/dtv/applications/${id}/passport`);
-    this.saved.set(true);
-    await this.load();
-  }
 
   private async send(path: string, body: unknown): Promise<void> {
     const id = this.row()?.id;
@@ -433,7 +417,6 @@ export class DtvDetailPage {
       <label class="field">{{ i18n.t('dtvTurnaroundTh') }} <textarea [(ngModel)]="row.dtvTurnaroundTh"></textarea></label>
       <label class="field">{{ i18n.t('dtvRefund') }} <textarea [(ngModel)]="row.dtvRefundEn"></textarea></label>
       <label class="field">{{ i18n.t('dtvRefundTh') }} <textarea [(ngModel)]="row.dtvRefundTh"></textarea></label>
-      <label class="field">{{ i18n.t('dtvKeep') }} <input type="number" [(ngModel)]="row.passportRetentionDays" /></label>
       @if (error()) { <div class="banner">{{ error() }}</div> }
       @if (saved()) { <div class="banner ok">{{ i18n.t('saved') }}</div> }
       <button class="btn" type="button" (click)="save(row)">{{ i18n.t('save') }}</button>

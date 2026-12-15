@@ -1,5 +1,5 @@
 import {
-  dtvByToken, dtvDeletePassport, dtvDetail, dtvIssue, dtvList, dtvMarkPaid, dtvPublic, dtvSaveSettings, dtvSettings,
+  dtvByToken, dtvDetail, dtvIssue, dtvList, dtvMarkPaid, dtvPublic, dtvSaveSettings, dtvSettings,
   armOwnerDtvDemo, dtvStart, dtvStatus, dtvSubmit, dtvSummary, ensureDtv,
 } from './dtv-desk';
 import { addSection, ensurePage, focusImage, moveSection, putImage, readPage, saveSection, saveTrust } from './page-desk';
@@ -176,8 +176,6 @@ interface Db {
     dtvTurnaroundTh?: string;
     dtvRefundEn?: string;
     dtvRefundTh?: string;
-    passportRetentionDays?: number;
-    dtvDocumentFee?: number;
   };
   dtvApps?: unknown[];
   page?: unknown;
@@ -272,7 +270,7 @@ function seed(): Db {
       merchantName: 'Kontong Muay Thai', city: 'Samut Prakan', taglineTh: 'ค่ายมวยกรทอง มวยไทยมากว่า 35 ปี', taglineEn: 'Kontong Muay Thai. Over 35 years.',
       address: '29/3 Sisa Chorakhe Yai, Bang Sao Thong, Samut Prakan 10570',
       mapsUrl: 'https://maps.app.goo.gl/Dn52g36x7DbmbXxL6',
-      email: '', defaultLanguage: 'th', dtvDocumentFee: 8000,
+      email: '', defaultLanguage: 'th',
     },
   };
 }
@@ -463,10 +461,6 @@ function brandKontong(db: Db): boolean {
 
 function ensureOffers(db: Db): boolean {
   let changed = false;
-  if (db.settings.dtvDocumentFee === undefined) {
-    db.settings.dtvDocumentFee = 8000;
-    changed = true;
-  }
   const add = (id: string, name: string, nameTh: string, price: number, sessions: number, order: number) => {
     if (db.packages.some((row) => row.id === id)) return;
     const row = pack(id, name, nameTh, 'MultiMonth', null, 180, false, price, price, order);
@@ -527,7 +521,6 @@ function home(db: Db) {
     gym: {
       name: db.settings.name, slug: 'muay-thai-gym', taglineTh: db.settings.taglineTh, taglineEn: db.settings.taglineEn,
       address: db.settings.address, mapsUrl: db.settings.mapsUrl ?? '', phone: db.settings.phone, lineId: db.settings.lineId,
-      dtvDocumentFee: Number(db.settings.dtvDocumentFee ?? 8000),
     },
     upcoming: db.sessions.filter((row) => row.date >= today() && row.status === 'Scheduled').map((row) => ({
       id: row.id, name: row.name, nameTh: row.nameTh, date: row.date, startTime: row.start, endTime: row.end,
@@ -878,11 +871,6 @@ export function deskHandle(path: string, method: string, rawBody: BodyInit | nul
   if (method === 'POST' && /\/api\/dtv\/applications\/[^/]+\/issue$/.test(url.pathname)) {
     if (who.role !== 'Owner') fail('forbidden');
     return dtvIssue(db, parts[3], () => save(db));
-  }
-  if (method === 'DELETE' && /\/api\/dtv\/applications\/[^/]+\/passport$/.test(url.pathname)) {
-    if (who.role !== 'Owner') fail('forbidden');
-    dtvDeletePassport(db, parts[3], () => save(db));
-    return {};
   }
   if (method === 'GET' && url.pathname === '/api/reports/month') {
     if (who.role !== 'Owner') fail('forbidden');

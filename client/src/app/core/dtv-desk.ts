@@ -4,7 +4,7 @@ export const DTV_DISCLAIMER_TH = 'ข้อมูลวีซ่าอาจไ�
 export const DTV_UNVERIFIED_TH = 'ยังไม่ได้ตรวจสอบ - ไม่รับประกัน';
 
 const CHECKLIST = [
-  ['Valid passport, with at least 6 months remaining', 'หนังสือเดินทางที่ใช้ได้ เหลืออายุอย่างน้อย 6 เดือน'],
+  ['Travel document you check with your own embassy', 'เอกสารเดินทางที่นักเรียนตรวจกับสถานทูตเอง'],
   ['A photograph that meets the embassy photo rules', 'รูปถ่ายตามกฎของสถานทูต'],
   ['Enrollment letter from the gym', 'หนังสือรับรองจากค่าย'],
   ['Proof of payment', 'หลักฐานการชำระเงิน'],
@@ -17,8 +17,7 @@ export const EMBASSIES = ['generic', 'london', 'los-angeles', 'singapore', 'pari
 
 type AppRow = {
   id: string; status: string; firstName: string; lastName: string; email: string; phone: string;
-  countryOfOrigin: string; nationality: string; dateOfBirth: string; passportNumber: string; passportExpiry: string;
-  hasPassportPhoto: boolean; homeAddress: string; plannedArrival: string; embassyCode: string;
+  countryOfOrigin: string; nationality: string; plannedArrival: string; embassyCode: string;
   currentlyInThailand: boolean; currentVisaType: string | null; currentVisaExpiry: string | null; comments: string | null;
   programName: string; programNameTh: string; sessionsPerWeek: number | null; durationDays: number | null;
   price: number; amountPaid: number; paymentId: string | null; source: string | null;
@@ -71,7 +70,7 @@ export function ensureDtv(db: Desk, save: () => void): void {
       dtvTurnaroundTh: 'ค่ายตั้งใจเตรียมจดหมายภายใน 3 วันทำการหลังชำระเงิน นี่คือเป้าหมายของค่ายเอง ไม่ใช่กฎสถานทูต',
       dtvRefundEn: 'Training fees follow the gym\'s written refund policy. Embassy fees are not refunded by the gym. The visa decision is not the gym\'s.',
       dtvRefundTh: 'การคืนค่าฝึกเป็นไปตามนโยบายของค่าย ค่ายไม่คืนค่าธรรมเนียมสถานทูต การตัดสินวีซ่าไม่ใช่หน้าที่ของค่าย',
-      passportRetentionDays: 90,
+      recordRetentionDays: 90,
     });
     changed = true;
   }
@@ -131,8 +130,7 @@ export function dtvSubmit(db: Desk, raw: Record<string, unknown>, save: () => vo
   const row: AppRow = {
     id: `dtv-${token}`, status: 'Submitted', firstName: name, lastName: '',
     email, phone: '', countryOfOrigin: '',
-    nationality: '', dateOfBirth: '', passportNumber: '',
-    passportExpiry: '', hasPassportPhoto: false, homeAddress: '', plannedArrival: arrival,
+    nationality: '', plannedArrival: arrival,
     embassyCode: 'generic', currentlyInThailand: false,
     currentVisaType: null,
     currentVisaExpiry: null,
@@ -201,14 +199,6 @@ export function dtvIssue(db: Desk, id: string, save: () => void) {
   return detail(row);
 }
 
-export function dtvDeletePassport(db: Desk, id: string, save: () => void): void {
-  const row = rows(db).find((item) => item.id === id);
-  if (!row) fail('not_found');
-  row.passportNumber = 'deleted';
-  row.hasPassportPhoto = false;
-  save();
-}
-
 export function dtvSummary(db: Desk) {
   const apps = rows(db);
   const funnel = db.dtvFunnel ?? [];
@@ -230,17 +220,16 @@ export function dtvSummary(db: Desk) {
 export function dtvSettings(db: Desk) {
   const s = db.settings;
   return {
-    satCertified: Boolean(s['satCertified']),
-    satCertificateNumber: s['satCertificateNumber'] ?? '',
+    satCertified: false,
+    satCertificateNumber: '',
     offerDtvPrograms: Boolean(s['offerDtvPrograms']),
-    canOffer: Boolean(s['satCertified']) && String(s['satCertificateNumber'] ?? '').trim().length > 0,
+    canOffer: true,
     legalName: s['legalName'] ?? '',
     signatoryName: s['signatoryName'] ?? '',
     dtvTurnaroundEn: s['dtvTurnaroundEn'] ?? '',
     dtvTurnaroundTh: s['dtvTurnaroundTh'] ?? '',
     dtvRefundEn: s['dtvRefundEn'] ?? '',
     dtvRefundTh: s['dtvRefundTh'] ?? '',
-    passportRetentionDays: Number(s['passportRetentionDays'] ?? 90),
     disclaimerEn: DTV_DISCLAIMER,
     disclaimerTh: DTV_DISCLAIMER_TH,
     unverifiedEn: DTV_UNVERIFIED,
@@ -249,21 +238,17 @@ export function dtvSettings(db: Desk) {
 }
 
 export function dtvSaveSettings(db: Desk, raw: Record<string, unknown>, save: () => void) {
-  const certified = Boolean(raw['satCertified']);
-  const number = String(raw['satCertificateNumber'] ?? '').trim();
-  const can = certified && number.length > 0;
-  if (raw['offerDtvPrograms'] && !can) fail('sat_required');
   Object.assign(db.settings, {
-    satCertified: certified,
-    satCertificateNumber: number,
-    offerDtvPrograms: Boolean(raw['offerDtvPrograms']) && can,
+    satCertified: false,
+    satCertificateNumber: '',
+    offerDtvPrograms: Boolean(raw['offerDtvPrograms']),
     legalName: raw['legalName'] ?? '',
     signatoryName: raw['signatoryName'] ?? '',
     dtvTurnaroundEn: raw['dtvTurnaroundEn'] ?? '',
     dtvTurnaroundTh: raw['dtvTurnaroundTh'] ?? '',
     dtvRefundEn: raw['dtvRefundEn'] ?? '',
     dtvRefundTh: raw['dtvRefundTh'] ?? '',
-    passportRetentionDays: Number(raw['passportRetentionDays'] ?? 90),
+    recordRetentionDays: 90,
     dtvOwnerChoice: true,
   });
   save();
@@ -318,8 +303,7 @@ function receipt(db: Desk, row: AppRow): string {
 function samples(): AppRow[] {
   const base = (token: string, first: string, status: string, paid: number, embassy: string, source: string): AppRow => ({
     id: `dtv-${token}`, status, firstName: first, lastName: 'Demo', email: `${first.toLowerCase()}.demo@example.com`, phone: '+1-000-000-0101',
-    countryOfOrigin: 'Sampleland', nationality: 'Sampleland', dateOfBirth: '', passportNumber: '', passportExpiry: '',
-    hasPassportPhoto: false, homeAddress: '', plannedArrival: '2026-08-01', embassyCode: embassy,
+    countryOfOrigin: 'Sampleland', nationality: 'Sampleland', plannedArrival: '2026-08-01', embassyCode: embassy,
     currentlyInThailand: false, currentVisaType: null, currentVisaExpiry: null, comments: null,
     programName: '1 Month', programNameTh: '1 เดือน', sessionsPerWeek: 5, durationDays: 30, price: 9000, amountPaid: paid,
     paymentId: `pay-${token}`, source, programStart: '2026-08-01', programEnd: '2026-08-30',

@@ -10,7 +10,7 @@ interface Doc { id: string; kind: string; version: number; fileName: string; }
 interface Check { id?: string; titleEn: string; titleTh: string; verified: boolean; sourceUrl: string | null; lastReviewed: string | null; }
 interface Detail {
   id: string; status: string; referenceNumber: string; firstName: string; lastName: string; email: string; phone: string;
-  nationality: string; passportNumber: string; embassyCode: string; programName: string; programNameTh: string;
+  nationality: string; embassyCode: string; programName: string; programNameTh: string;
   sessionsPerWeek: number | null; price: number; amountPaid: number; source: string | null; token: string;
   programStart: string; programEnd: string; comments: string | null;
   timeline: { fromStatus: string | null; toStatus: string; note: string | null; actor: string; atUtc?: string }[];
@@ -20,7 +20,7 @@ interface Summary { byStatus: { status: string; count: number }[]; revenue: numb
 interface Settings {
   satCertified: boolean; satCertificateNumber: string; offerDtvPrograms: boolean; canOffer: boolean;
   legalName: string; signatoryName: string; dtvTurnaroundEn: string; dtvTurnaroundTh: string;
-  dtvRefundEn: string; dtvRefundTh: string; passportRetentionDays: number;
+  dtvRefundEn: string; dtvRefundTh: string;
 }
 
 @Component({
@@ -335,8 +335,6 @@ export class DtvDetailPage {
     <div class="banner">{{ i18n.t('dtvDisclaimer') }}</div>
     <p>{{ i18n.t('dtvUnverified') }}</p>
     @if (form(); as row) {
-      <label class="checkline"><input type="checkbox" [(ngModel)]="row.satCertified" /> {{ i18n.t('dtvSat') }}</label>
-      <label class="field">{{ i18n.t('dtvSatNo') }} <input [(ngModel)]="row.satCertificateNumber" /></label>
       <label class="checkline"><input type="checkbox" [(ngModel)]="row.offerDtvPrograms" /> {{ i18n.t('dtvOffer') }}</label>
       <label class="field">{{ i18n.t('dtvLegal') }} <input [(ngModel)]="row.legalName" /></label>
       <label class="field">{{ i18n.t('dtvSignatory') }} <input [(ngModel)]="row.signatoryName" /></label>

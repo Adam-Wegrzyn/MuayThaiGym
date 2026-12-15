@@ -62,7 +62,7 @@ interface Settings {
   name: string; phone: string; lineId: string; promptPayId: string; promptPayIdType: string;
   cancellationNoticeHours: number; noShowCountsAsUsed: boolean; lateCancelCountsAsUsed: boolean;
   privateSessionPrice: number; merchantName: string; city: string; taglineTh: string; taglineEn: string;
-  address: string; email: string; defaultLanguage: string; dtvDocumentFee?: number;
+  address: string; email: string; defaultLanguage: string;
 }
 
 @Component({
@@ -77,7 +77,6 @@ interface Settings {
       <label class="field">{{ i18n.t('cancelHours') }} <input type="number" [(ngModel)]="row.cancellationNoticeHours" /></label>
       <label class="field">{{ i18n.t('phone') }} <input [(ngModel)]="row.phone" /></label>
       <label class="field">LINE <input [(ngModel)]="row.lineId" /></label>
-      <label class="field">{{ i18n.t('documentFee') }} <input type="number" [(ngModel)]="row.dtvDocumentFee" /></label>
       @if (saved()) { <div class="banner ok">{{ i18n.t('saved') }}</div> }
       <button class="btn" type="button" (click)="save(row)">{{ i18n.t('save') }}</button>
     }

@@ -12,7 +12,7 @@ interface ClassRow { id: string; name: string; nameTh: string; date: string; sta
 interface Pack { id: string; name: string; nameTh: string; description: string; descriptionTh: string; publicPrice: number; includesAccommodation: boolean; durationDays: number | null; sessionCount: number | null; dtvEligible?: boolean; sessionsPerWeek?: number | null; }
 interface Room { id: string; name: string; nameTh: string; type: string; pricePerNight: number; pricePerWeek: number; pricePerMonth: number; free: boolean | null; }
 interface Slot { id: string; trainerName: string; date: string; startTime: string; endTime: string; }
-interface Home { gym: { name: string; address: string; mapsUrl?: string; phone: string; lineId: string; dtvDocumentFee?: number }; upcoming: ClassRow[]; packages: Pack[]; rooms: Room[]; slots: Slot[]; }
+interface Home { gym: { name: string; address: string; mapsUrl?: string; phone: string; lineId: string }; upcoming: ClassRow[]; packages: Pack[]; rooms: Room[]; slots: Slot[]; }
 interface Checkout { passToken: string; amountDue: number; promptPayPayload: string | null; }
 
 @Component({
@@ -171,7 +171,7 @@ interface Checkout { passToken: string; amountDue: number; promptPayPayload: str
                 </article>
               }
               @if (!dtvOffers().length) { <p class="empty">{{ i18n.lang() === 'th' ? 'เจ้าของยังไม่ได้เปิดแพ็กเกจ DTV' : 'No DTV package is listed yet.' }}</p> }
-              <p class="muted">{{ i18n.lang() === 'th' ? 'ที่พักและอาหารไม่รวม ค่าดำเนินการเอกสาร ' + i18n.baht(documentFee()) : 'Accommodation and meals are not included. Document processing is ' + i18n.baht(documentFee()) + '.' }}</p>
+              <p class="muted">{{ i18n.lang() === 'th' ? 'ที่พักและอาหารไม่รวม' : 'Accommodation and meals are not included.' }}</p>
               <p class="muted">{{ i18n.t('dtvUnverified') }}</p>
               <a class="btn ink" [routerLink]="['/g', slug, 'dtv']" [queryParams]="srcQuery()">{{ i18n.t('dtvPapers') }}</a>
             </section>
@@ -411,7 +411,6 @@ export class PublicPage implements OnDestroy {
       : ['Muay Thai and kickboxing', 'A coach in the session', 'Gym and equipment included', 'You apply for the visa yourself'];
   }
   trainingPacks(): Pack[] { return (this.home()?.packages ?? []).filter((pack) => !pack.dtvEligible); }
-  documentFee(): number { return Number(this.home()?.gym?.dtvDocumentFee ?? 8000); }
   dtvOffers(): { name: string; price: number; per: string; badge: string }[] {
     const thai = this.i18n.lang() === 'th';
     const rows = (this.home()?.packages ?? []).filter((pack) => pack.dtvEligible);

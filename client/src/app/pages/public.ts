@@ -9,10 +9,10 @@ import { PageImage, PageSection, PublicPage as GymPage } from '../core/page-desk
 import { Qr } from '../ui/qr';
 
 interface ClassRow { id: string; name: string; nameTh: string; date: string; startTime: string; endTime: string; spotsLeft: number; trainerName: string; status: string; }
-interface Pack { id: string; name: string; nameTh: string; description: string; descriptionTh: string; publicPrice: number; includesAccommodation: boolean; durationDays: number | null; sessionCount: number | null; }
+interface Pack { id: string; name: string; nameTh: string; description: string; descriptionTh: string; publicPrice: number; includesAccommodation: boolean; durationDays: number | null; sessionCount: number | null; dtvEligible?: boolean; sessionsPerWeek?: number | null; }
 interface Room { id: string; name: string; nameTh: string; type: string; pricePerNight: number; pricePerWeek: number; pricePerMonth: number; free: boolean | null; }
 interface Slot { id: string; trainerName: string; date: string; startTime: string; endTime: string; }
-interface Home { gym: { name: string; address: string; mapsUrl?: string; phone: string; lineId: string }; upcoming: ClassRow[]; packages: Pack[]; rooms: Room[]; slots: Slot[]; }
+interface Home { gym: { name: string; address: string; mapsUrl?: string; phone: string; lineId: string; dtvDocumentFee?: number }; upcoming: ClassRow[]; packages: Pack[]; rooms: Room[]; slots: Slot[]; }
 interface Checkout { passToken: string; amountDue: number; promptPayPayload: string | null; }
 
 @Component({
@@ -99,7 +99,7 @@ interface Checkout { passToken: string; amountDue: number; promptPayPayload: str
           @case ('packages') {
             <section id="packages">
               <h2>{{ text(section, 'title') }}</h2>
-              @for (pack of home()?.packages ?? []; track pack.id; let i = $index) {
+              @for (pack of trainingPacks(); track pack.id; let i = $index) {
                 <article class="card">
                   @if (photos(section)[i]; as shot) { <img class="card-photo" [src]="shot.url" [alt]="shot.altText" [style.object-position]="focus(shot)" /> }
                   <h2>{{ i18n.lang() === 'th' ? pack.nameTh : pack.name }}</h2>
@@ -170,7 +170,8 @@ interface Checkout { passToken: string; amountDue: number; promptPayPayload: str
                   <p>{{ offer.per }}</p>
                 </article>
               }
-              <p class="muted">{{ i18n.lang() === 'th' ? 'ที่พักและอาหารไม่รวม ค่าดำเนินการเอกสาร ฿8,000' : 'Accommodation and meals are not included. Document processing is ฿8,000.' }}</p>
+              @if (!dtvOffers().length) { <p class="empty">{{ i18n.lang() === 'th' ? 'เจ้าของยังไม่ได้เปิดแพ็กเกจ DTV' : 'No DTV package is listed yet.' }}</p> }
+              <p class="muted">{{ i18n.lang() === 'th' ? 'ที่พักและอาหารไม่รวม ค่าดำเนินการเอกสาร ' + i18n.baht(documentFee()) : 'Accommodation and meals are not included. Document processing is ' + i18n.baht(documentFee()) + '.' }}</p>
               <p class="muted">{{ i18n.t('dtvUnverified') }}</p>
               <a class="btn ink" [routerLink]="['/g', slug, 'dtv']" [queryParams]="srcQuery()">{{ i18n.t('dtvPapers') }}</a>
             </section>
@@ -409,12 +410,22 @@ export class PublicPage implements OnDestroy {
       ? ['มวยไทยและคิกบ็อกซิ่ง', 'มีครูในเซสชัน', 'ใช้อุปกรณ์ในค่ายได้', 'คุณยื่นวีซ่าเอง ค่ายไม่ตัดสิน']
       : ['Muay Thai and kickboxing', 'A coach in the session', 'Gym and equipment included', 'You apply for the visa yourself'];
   }
+  trainingPacks(): Pack[] { return (this.home()?.packages ?? []).filter((pack) => !pack.dtvEligible); }
+  documentFee(): number { return Number(this.home()?.gym?.dtvDocumentFee ?? 8000); }
   dtvOffers(): { name: string; price: number; per: string; badge: string }[] {
     const thai = this.i18n.lang() === 'th';
-    return [
-      { name: thai ? '6 เดือน วันละ 1 เซสชัน' : '6 months, 1 session a day', price: 45000, per: thai ? '฿7,500 ต่อเดือน' : '฿7,500 a month', badge: '' },
-      { name: thai ? '6 เดือน เช้าและเย็น' : '6 months, morning and evening', price: 54000, per: thai ? '฿9,000 ต่อเดือน' : '฿9,000 a month', badge: thai ? 'คุ้มสุด' : 'Best value' },
-    ];
+    const rows = (this.home()?.packages ?? []).filter((pack) => pack.dtvEligible);
+    const busiest = rows.reduce((max, pack) => Math.max(max, pack.sessionsPerWeek ?? 0), 0);
+    return rows.map((pack) => {
+      const months = Math.max(1, Math.round((pack.durationDays ?? 30) / 30));
+      const monthly = Math.round(pack.publicPrice / months);
+      return {
+        name: thai && pack.nameTh ? pack.nameTh : pack.name,
+        price: pack.publicPrice,
+        per: `${this.i18n.baht(monthly)} ${thai ? 'ต่อเดือน' : 'a month'}`,
+        badge: rows.length > 1 && (pack.sessionsPerWeek ?? 0) === busiest && busiest > 0 ? (thai ? 'คุ้มสุด' : 'Best value') : '',
+      };
+    });
   }
   go(target: string): void {
     if (target === 'dtv') { void this.router.navigate(['/g', this.slug, 'dtv']); return; }

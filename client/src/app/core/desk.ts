@@ -147,6 +147,7 @@ interface Db {
     night: number;
     week: number;
     month: number;
+    isActive?: boolean;
   }[];
   settings: {
     name: string;
@@ -176,6 +177,7 @@ interface Db {
     dtvRefundEn?: string;
     dtvRefundTh?: string;
     passportRetentionDays?: number;
+    dtvDocumentFee?: number;
   };
   dtvApps?: unknown[];
   page?: unknown;
@@ -224,7 +226,13 @@ function seed(): Db {
     pack('p-month', '1 Month', '1 เดือน', 'Monthly', null, 30, false, 9000, 6500, 4),
     pack('p-month-room', '1 Month + Room', '1 เดือน + ห้อง', 'Monthly', null, 30, true, 18000, 14000, 5),
     pack('p-3', '3 Months', '3 เดือน', 'MultiMonth', null, 90, false, 24000, 18000, 6),
+    pack('p-dtv-1', '6 months, 1 session a day', '6 เดือน วันละ 1 เซสชัน', 'MultiMonth', null, 180, false, 45000, 45000, 8),
+    pack('p-dtv-2', '6 months, morning and evening', '6 เดือน เช้าและเย็น', 'MultiMonth', null, 180, false, 54000, 54000, 9),
   ];
+  const one = packages.find((row) => row.id === 'p-dtv-1');
+  const two = packages.find((row) => row.id === 'p-dtv-2');
+  if (one) { one.dtvEligible = true; one.sessionsPerWeek = 6; one.description = 'Accommodation and meals are not included.'; one.descriptionTh = 'ที่พักและอาหารไม่รวม'; }
+  if (two) { two.dtvEligible = true; two.sessionsPerWeek = 12; two.description = 'Accommodation and meals are not included.'; two.descriptionTh = 'ที่พักและอาหารไม่รวม'; }
   const rooms = [
     room('r1', 'Bungalow 1', 'บังกะโล 1', 'Private', 800, 4500, 12000),
     room('r2', 'Bungalow 2', 'บังกะโล 2', 'Private', 800, 4500, 12000),
@@ -264,7 +272,7 @@ function seed(): Db {
       merchantName: 'Kontong Muay Thai', city: 'Samut Prakan', taglineTh: 'ค่ายมวยกรทอง มวยไทยมากว่า 35 ปี', taglineEn: 'Kontong Muay Thai. Over 35 years.',
       address: '29/3 Sisa Chorakhe Yai, Bang Sao Thong, Samut Prakan 10570',
       mapsUrl: 'https://maps.app.goo.gl/Dn52g36x7DbmbXxL6',
-      email: '', defaultLanguage: 'th',
+      email: '', defaultLanguage: 'th', dtvDocumentFee: 8000,
     },
   };
 }
@@ -381,11 +389,11 @@ function viewer(db: Db): User {
 }
 
 function pack(pid: string, name: string, nameTh: string, kind: string, sessionCount: number | null, durationDays: number | null, includesAccommodation: boolean, publicPrice: number, localPrice: number, sortOrder: number) {
-  return { id: pid, name, nameTh, description: '', descriptionTh: '', kind, sessionCount, durationDays, includesAccommodation, publicPrice, localPrice, isActive: true, sortOrder };
+  return { id: pid, name, nameTh, description: '', descriptionTh: '', kind, sessionCount, durationDays, includesAccommodation, publicPrice, localPrice, isActive: true, sortOrder, dtvEligible: false as boolean, sessionsPerWeek: null as number | null };
 }
 
 function room(rid: string, name: string, nameTh: string, type: string, night: number, week: number, month: number) {
-  return { id: rid, name, nameTh, type, night, week, month };
+  return { id: rid, name, nameTh, type, night, week, month, isActive: true };
 }
 
 function student(sid: string, displayName: string, phone: string, lineId: string, email: string, priceTierId: string | null, passToken: string): Student {
@@ -453,12 +461,41 @@ function brandKontong(db: Db): boolean {
   return true;
 }
 
+function ensureOffers(db: Db): boolean {
+  let changed = false;
+  if (db.settings.dtvDocumentFee === undefined) {
+    db.settings.dtvDocumentFee = 8000;
+    changed = true;
+  }
+  const add = (id: string, name: string, nameTh: string, price: number, sessions: number, order: number) => {
+    if (db.packages.some((row) => row.id === id)) return;
+    const row = pack(id, name, nameTh, 'MultiMonth', null, 180, false, price, price, order);
+    row.dtvEligible = true;
+    row.sessionsPerWeek = sessions;
+    row.description = 'Accommodation and meals are not included.';
+    row.descriptionTh = 'ที่พักและอาหารไม่รวม';
+    db.packages.push(row);
+    changed = true;
+  };
+  add('p-dtv-1', '6 months, 1 session a day', '6 เดือน วันละ 1 เซสชัน', 45000, 6, 8);
+  add('p-dtv-2', '6 months, morning and evening', '6 เดือน เช้าและเย็น', 54000, 12, 9);
+  for (const room of db.rooms) {
+    if (room.isActive === undefined) { room.isActive = true; changed = true; }
+  }
+  return changed;
+}
+
+function roomTakenToday(db: Db, roomId: string): boolean {
+  const day = today();
+  return db.stays.some((stay) => stay.roomId === roomId && stay.status !== 'Cancelled' && stay.checkIn <= day && stay.checkOut > day);
+}
+
 function load(): Db {
   const raw = localStorage.getItem(KEY);
   if (raw) {
     try {
       const db = JSON.parse(raw) as Db;
-      if (brandKontong(db)) localStorage.setItem(KEY, JSON.stringify(db));
+      if (brandKontong(db) || ensureOffers(db)) localStorage.setItem(KEY, JSON.stringify(db));
       return db;
     } catch { /* reseed */ }
   }
@@ -490,16 +527,18 @@ function home(db: Db) {
     gym: {
       name: db.settings.name, slug: 'muay-thai-gym', taglineTh: db.settings.taglineTh, taglineEn: db.settings.taglineEn,
       address: db.settings.address, mapsUrl: db.settings.mapsUrl ?? '', phone: db.settings.phone, lineId: db.settings.lineId,
+      dtvDocumentFee: Number(db.settings.dtvDocumentFee ?? 8000),
     },
     upcoming: db.sessions.filter((row) => row.date >= today() && row.status === 'Scheduled').map((row) => ({
       id: row.id, name: row.name, nameTh: row.nameTh, date: row.date, startTime: row.start, endTime: row.end,
       spotsLeft: Math.max(0, row.capacity - taken(row.id)), trainerName: row.trainerName, status: row.status, capacity: row.capacity, booked: taken(row.id),
     })),
-    packages: db.packages.map((row) => ({
+    packages: db.packages.filter((row) => row.isActive).map((row) => ({
       id: row.id, name: row.name, nameTh: row.nameTh, description: row.description, descriptionTh: row.descriptionTh,
       publicPrice: row.publicPrice, includesAccommodation: row.includesAccommodation, durationDays: row.durationDays, sessionCount: row.sessionCount, kind: row.kind,
+      dtvEligible: Boolean(row.dtvEligible), sessionsPerWeek: row.sessionsPerWeek ?? null,
     })),
-    rooms: db.rooms.map((row) => ({
+    rooms: db.rooms.filter((row) => row.isActive !== false).map((row) => ({
       id: row.id, name: row.name, nameTh: row.nameTh, type: row.type, pricePerNight: row.night, pricePerWeek: row.week, pricePerMonth: row.month,
       free: !db.stays.some((stay) => stay.roomId === row.id && stay.status !== 'Cancelled' && stay.checkIn <= today() && stay.checkOut > today()),
     })),
@@ -912,18 +951,64 @@ export function deskHandle(path: string, method: string, rawBody: BodyInit | nul
         : [],
     }));
   }
+  if (method === 'POST' && url.pathname === '/api/packages') {
+    if (!who || who.role !== 'Owner') fail('forbidden');
+    const raw = JSON.parse(String(rawBody ?? '{}')) as Record<string, unknown>;
+    const created = pack(`p-${Math.random().toString(36).slice(2, 8)}`, String(raw['name'] || 'Package'), String(raw['nameTh'] || raw['name'] || 'แพ็กเกจ'), String(raw['kind'] || 'MultiMonth'), raw['sessionCount'] == null ? null : Number(raw['sessionCount']), raw['durationDays'] == null ? null : Number(raw['durationDays']), Boolean(raw['includesAccommodation']), Number(raw['publicPrice'] || 0), Number(raw['publicPrice'] || 0), db.packages.length + 1);
+    created.dtvEligible = Boolean(raw['dtvEligible']);
+    created.sessionsPerWeek = raw['sessionsPerWeek'] == null ? null : Number(raw['sessionsPerWeek']);
+    created.isActive = raw['isActive'] === undefined ? true : Boolean(raw['isActive']);
+    db.packages.push(created);
+    save(db);
+    return { ...created, tierPrices: [{ priceTierId: 'tier-local', tierName: 'Local', mode: 'FixedPrice', amount: created.localPrice, resolvedPrice: created.localPrice }] };
+  }
   if (method === 'PUT' && url.pathname.startsWith('/api/packages/')) {
+    if (!who || who.role !== 'Owner') fail('forbidden');
     const item = db.packages.find((row) => row.id === parts[2]);
     if (!item) fail('not_found');
-    item.publicPrice = Number(body['publicPrice']);
-    const extra = JSON.parse(String(rawBody ?? '{}')) as { dtvEligible?: boolean; sessionsPerWeek?: number | null };
-    if (extra.dtvEligible !== undefined) item.dtvEligible = Boolean(extra.dtvEligible);
-    if (extra.sessionsPerWeek !== undefined) item.sessionsPerWeek = extra.sessionsPerWeek === null ? null : Number(extra.sessionsPerWeek);
+    const raw = JSON.parse(String(rawBody ?? '{}')) as Record<string, unknown>;
+    if (raw['name']) item.name = String(raw['name']);
+    if (raw['nameTh']) item.nameTh = String(raw['nameTh']);
+    if (raw['description'] !== undefined) item.description = String(raw['description'] ?? '');
+    if (raw['descriptionTh'] !== undefined) item.descriptionTh = String(raw['descriptionTh'] ?? '');
+    if (raw['durationDays'] !== undefined) item.durationDays = raw['durationDays'] === null || raw['durationDays'] === '' ? null : Number(raw['durationDays']);
+    if (raw['sessionCount'] !== undefined) item.sessionCount = raw['sessionCount'] === null || raw['sessionCount'] === '' ? null : Number(raw['sessionCount']);
+    if (raw['includesAccommodation'] !== undefined) item.includesAccommodation = Boolean(raw['includesAccommodation']);
+    if (raw['isActive'] !== undefined) item.isActive = Boolean(raw['isActive']);
+    item.publicPrice = Number(raw['publicPrice']);
+    if (raw['dtvEligible'] !== undefined) item.dtvEligible = Boolean(raw['dtvEligible']);
+    if (raw['sessionsPerWeek'] !== undefined) item.sessionsPerWeek = raw['sessionsPerWeek'] === null || raw['sessionsPerWeek'] === '' ? null : Number(raw['sessionsPerWeek']);
+    const tiers = raw['tierPrices'];
+    if (Array.isArray(tiers) && tiers[0] && typeof tiers[0] === 'object') item.localPrice = Number((tiers[0] as { amount?: number }).amount ?? item.localPrice);
     save(db);
     return item;
   }
+  if (method === 'POST' && url.pathname === '/api/rooms') {
+    if (!who || who.role !== 'Owner') fail('forbidden');
+    const raw = JSON.parse(String(rawBody ?? '{}')) as Record<string, unknown>;
+    const created = room(`r-${Math.random().toString(36).slice(2, 8)}`, String(raw['name'] || 'Room'), String(raw['nameTh'] || ''), String(raw['type'] || 'Private'), Number(raw['publicPricePerNight'] || 0), Number(raw['publicPricePerWeek'] || 0), Number(raw['publicPricePerMonth'] || 0));
+    created.isActive = true;
+    db.rooms.push(created);
+    save(db);
+    return { id: created.id, name: created.name, nameTh: created.nameTh, publicPricePerNight: created.night, publicPricePerWeek: created.week, publicPricePerMonth: created.month, isActive: true, occupied: false };
+  }
+  if (method === 'PUT' && /\/api\/rooms\/[^/]+$/.test(url.pathname)) {
+    if (!who || who.role !== 'Owner') fail('forbidden');
+    const item = db.rooms.find((row) => row.id === parts[2]);
+    if (!item) fail('not_found');
+    const raw = JSON.parse(String(rawBody ?? '{}')) as Record<string, unknown>;
+    if (raw['isActive'] === false && roomTakenToday(db, item.id)) fail('room_busy');
+    if (raw['name']) item.name = String(raw['name']);
+    if (raw['nameTh'] !== undefined) item.nameTh = String(raw['nameTh'] ?? '');
+    item.night = Number(raw['publicPricePerNight']);
+    item.week = Number(raw['publicPricePerWeek']);
+    item.month = Number(raw['publicPricePerMonth']);
+    if (raw['isActive'] !== undefined) item.isActive = Boolean(raw['isActive']);
+    save(db);
+    return { id: item.id, name: item.name, nameTh: item.nameTh, publicPricePerNight: item.night, publicPricePerWeek: item.week, publicPricePerMonth: item.month, isActive: item.isActive !== false, occupied: roomTakenToday(db, item.id) };
+  }
   if (method === 'GET' && url.pathname === '/api/rooms') {
-    return db.rooms.map((row) => ({ id: row.id, name: row.name, nameTh: row.nameTh, publicPricePerNight: row.night, publicPricePerWeek: row.week, publicPricePerMonth: row.month }));
+    return db.rooms.map((row) => ({ id: row.id, name: row.name, nameTh: row.nameTh, publicPricePerNight: row.night, publicPricePerWeek: row.week, publicPricePerMonth: row.month, isActive: row.isActive !== false, occupied: roomTakenToday(db, row.id) }));
   }
   if (method === 'GET' && url.pathname === '/api/rooms/occupancy') {
     return db.stays.filter((row) => row.status !== 'Cancelled').map((row) => ({

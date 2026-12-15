@@ -107,16 +107,37 @@ export class StudentPage {
   }
 }
 
+interface RoomEdit { id: string; name: string; nameTh: string; publicPricePerNight: number; publicPricePerWeek: number; publicPricePerMonth: number; isActive: boolean; occupied: boolean; }
+
 @Component({
   selector: 'app-rooms',
+  imports: [FormsModule],
   template: `
     <h1>{{ i18n.t('rooms') }}</h1>
     @for (room of rooms(); track room.id) {
       <article class="card room">
-        <h2>{{ i18n.lang() === 'th' && room.nameTh ? room.nameTh : room.name }}</h2>
-        <p>{{ i18n.baht(room.publicPricePerNight) }} · {{ i18n.baht(room.publicPricePerWeek) }} · {{ i18n.baht(room.publicPricePerMonth) }}</p>
+        <label class="field">{{ i18n.t('nameEn') }} <input [(ngModel)]="room.name" /></label>
+        <label class="field">{{ i18n.t('nameTh') }} <input [(ngModel)]="room.nameTh" /></label>
+        <label class="field">{{ i18n.t('perNight') }} <input type="number" [(ngModel)]="room.publicPricePerNight" /></label>
+        <label class="field">{{ i18n.t('perWeek') }} <input type="number" [(ngModel)]="room.publicPricePerWeek" /></label>
+        <label class="field">{{ i18n.t('perMonth') }} <input type="number" [(ngModel)]="room.publicPricePerMonth" /></label>
+        <label class="checkline"><input type="checkbox" [(ngModel)]="room.isActive" [disabled]="room.occupied && room.isActive" /> {{ i18n.t('showOnPage') }}</label>
+        @if (room.occupied) { <p class="muted">{{ i18n.t('roomBusy') }}</p> }
+        <button class="btn ink" type="button" (click)="save(room)">{{ i18n.t('save') }}</button>
+        @if (savedId() === room.id) { <div class="banner ok">{{ i18n.t('saved') }}</div> }
       </article>
     }
+    <article class="card">
+      <h2>{{ i18n.t('addRoom') }}</h2>
+      <label class="field">{{ i18n.t('nameEn') }} <input [(ngModel)]="draft.name" /></label>
+      <label class="field">{{ i18n.t('nameTh') }} <input [(ngModel)]="draft.nameTh" /></label>
+      <label class="field">{{ i18n.t('perNight') }} <input type="number" [(ngModel)]="draft.night" /></label>
+      <label class="field">{{ i18n.t('perWeek') }} <input type="number" [(ngModel)]="draft.week" /></label>
+      <label class="field">{{ i18n.t('perMonth') }} <input type="number" [(ngModel)]="draft.month" /></label>
+      <button class="btn" type="button" (click)="add()">{{ i18n.t('addRoom') }}</button>
+      @if (savedId() === 'new') { <div class="banner ok">{{ i18n.t('saved') }}</div> }
+    </article>
+    @if (error()) { <div class="banner">{{ error() }}</div> }
     <p class="section-title">{{ i18n.t('occupied') }}</p>
     @for (stay of stays(); track stay.id) {
       <article class="card room"><h2>{{ stay.roomName }}</h2><p>{{ stay.guestName }} · {{ i18n.dmy(stay.checkIn) }} – {{ i18n.dmy(stay.checkOut) }}</p></article>
@@ -126,9 +147,32 @@ export class StudentPage {
 export class RoomsPage {
   readonly i18n = inject(I18n);
   private readonly api = inject(Api);
-  readonly rooms = signal<{ id: string; name: string; nameTh: string; publicPricePerNight: number; publicPricePerWeek: number; publicPricePerMonth: number }[]>([]);
+  readonly rooms = signal<RoomEdit[]>([]);
   readonly stays = signal<{ id: string; roomName: string; guestName: string; checkIn: string; checkOut: string }[]>([]);
+  readonly savedId = signal('');
+  readonly error = signal('');
+  draft = { name: '', nameTh: '', night: 0, week: 0, month: 0 };
   constructor() { void this.load(); }
+  async save(room: RoomEdit): Promise<void> {
+    this.error.set('');
+    try {
+      await this.api.put(`/api/rooms/${room.id}`, {
+        name: room.name, nameTh: room.nameTh, isActive: room.isActive,
+        publicPricePerNight: Number(room.publicPricePerNight), publicPricePerWeek: Number(room.publicPricePerWeek), publicPricePerMonth: Number(room.publicPricePerMonth),
+      });
+      this.savedId.set(room.id);
+      await this.load();
+    } catch (err) { this.error.set(this.i18n.error(err)); }
+  }
+  async add(): Promise<void> {
+    this.error.set('');
+    try {
+      await this.api.post('/api/rooms', { name: this.draft.name, nameTh: this.draft.nameTh, publicPricePerNight: Number(this.draft.night), publicPricePerWeek: Number(this.draft.week), publicPricePerMonth: Number(this.draft.month) });
+      this.draft = { name: '', nameTh: '', night: 0, week: 0, month: 0 };
+      this.savedId.set('new');
+      await this.load();
+    } catch (err) { this.error.set(this.i18n.error(err)); }
+  }
   private async load(): Promise<void> {
     const start = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date());
     this.rooms.set(await this.api.get('/api/rooms'));

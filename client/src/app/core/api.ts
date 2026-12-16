@@ -25,7 +25,7 @@ export class Api {
   }
 
   async upload<T>(path: string, file: File): Promise<T> {
-    if (this.auth.token() === 'demo-view') {
+    if (environment.demo && this.auth.token() === 'demo-view') {
       this.desk.set(true);
       return deskHandle(path, 'POST', JSON.stringify({ fileName: file.name }), 'demo-view') as T;
     }
@@ -45,7 +45,7 @@ export class Api {
 
   private send<T>(path: string, init: RequestInit = {}): Promise<T> {
     const method = init.method ?? 'GET';
-    if (this.auth.token() === 'demo-view') {
+    if (environment.demo && this.auth.token() === 'demo-view') {
       this.desk.set(true);
       return Promise.resolve(deskHandle(path, method, init.body, 'demo-view') as T);
     }

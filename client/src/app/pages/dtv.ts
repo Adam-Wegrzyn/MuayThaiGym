@@ -28,7 +28,7 @@ interface Settings {
   imports: [FormsModule, RouterLink],
   template: `
     <div class="phone"><div class="page">
-      <p class="kicker"><a routerLink="/g/{{ slug }}">Camp</a></p>
+      <p class="kicker"><a routerLink="/g/{{ slug }}">Kontong</a></p>
       <h1>Training papers</h1>
       <div class="banner">{{ disclaimer }}</div>
       <p class="muted">{{ unverified }}</p>
@@ -101,7 +101,7 @@ export class DtvApplyPage {
   imports: [RouterLink],
   template: `
     <div class="phone"><div class="page">
-      <p class="kicker"><a [routerLink]="['/g', slug]">Camp</a></p>
+      <p class="kicker"><a [routerLink]="['/g', slug]">Kontong</a></p>
       <h1>DTV status</h1>
       <div class="banner">{{ disclaimer }}</div>
       @if (row(); as item) {

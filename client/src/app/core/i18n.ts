@@ -4,6 +4,7 @@ type Lang = 'th' | 'en';
 
 const dict: Record<string, Record<Lang, string>> = {
   camp: { th: 'ค่าย', en: 'Camp' },
+  staff: { th: 'พนักงาน', en: 'Staff' },
   tryOwner: { th: 'ลองเป็นเจ้าของ', en: 'Try as Owner' },
   tryTrainer: { th: 'ลองเป็นครู', en: 'Try as Trainer' },
   tryStudent: { th: 'ลองเป็นนักเรียน', en: 'Try as Student' },

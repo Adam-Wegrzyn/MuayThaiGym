@@ -1,6 +1,7 @@
 import { Component, OnDestroy, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { environment } from '../../environments/environment';
 import { Api } from '../core/api';
 import { Auth } from '../core/auth';
 import { beginDemo } from '../core/desk';
@@ -22,8 +23,11 @@ interface Checkout { passToken: string; amountDue: number; promptPayPayload: str
     <div class="phone promo"><div class="page">
       <header class="site-bar">
         <div class="bar-row">
-          <div class="brand">{{ page()?.name || 'Camp' }}</div>
+          <div class="brand">{{ page()?.name || 'Kontong Muay Thai' }}</div>
           <div class="top-actions">
+            @if (!isDemo) {
+              <a class="lang" routerLink="/login">{{ i18n.t('staff') }}</a>
+            }
             <button class="lang" type="button" (click)="i18n.toggle()">{{ i18n.lang() === 'th' ? 'EN' : 'TH' }}</button>
             <button class="burger" type="button" [attr.aria-expanded]="menu()" aria-label="Menu" (click)="menu.set(!menu())">
               <span></span><span></span><span></span>
@@ -38,7 +42,8 @@ interface Checkout { passToken: string; amountDue: number; promptPayPayload: str
           </nav>
         }
       </header>
-      @if (api.desk()) {
+      @if (error() && !page()) { <div class="banner">{{ error() }}</div> }
+      @if (isDemo && api.desk()) {
         <section class="card">
           <p class="kicker">Demo</p>
           <button class="btn ink" type="button" (click)="demo('owner')">{{ i18n.t('tryOwner') }}</button>
@@ -216,10 +221,12 @@ interface Checkout { passToken: string; amountDue: number; promptPayPayload: str
           }
         </section>
       }
-      <p class="muted">Gym photos from the Kontong Google Maps listing. Room photos from Wikimedia Commons.</p>
-      <p><a class="linkish" routerLink="/login">{{ i18n.t('staffLogin') }}</a>
-        @if (savedPass()) { · <a class="linkish" [routerLink]="['/g', slug, 'pass', savedPass()]">{{ i18n.t('seePass') }}</a> }
-      </p>
+      @if (page()) {
+        <p class="muted">Gym photos from the Kontong Google Maps listing. Room photos from Wikimedia Commons.</p>
+        <p><a class="linkish" routerLink="/login">{{ i18n.t('staffLogin') }}</a>
+          @if (savedPass()) { · <a class="linkish" [routerLink]="['/g', slug, 'pass', savedPass()]">{{ i18n.t('seePass') }}</a> }
+        </p>
+      }
     </div>
     <div class="bookbar">
       <button type="button" (click)="go('schedule')">{{ i18n.t('bookTraining') }}</button>
@@ -280,6 +287,7 @@ interface Checkout { passToken: string; amountDue: number; promptPayPayload: str
   `,
 })
 export class PublicPage implements OnDestroy {
+  readonly isDemo = environment.demo;
   readonly i18n = inject(I18n);
   readonly api = inject(Api);
   private readonly auth = inject(Auth);
@@ -435,6 +443,7 @@ export class PublicPage implements OnDestroy {
     document.getElementById(target === 'stay' ? 'rooms' : target)?.scrollIntoView({ behavior: 'smooth' });
   }
   demo(role: 'owner' | 'trainer' | 'student'): void {
+    if (!this.isDemo) return;
     this.auth.set(beginDemo(role));
     void this.router.navigateByUrl(role === 'student' ? '/app/me' : '/app/today');
   }

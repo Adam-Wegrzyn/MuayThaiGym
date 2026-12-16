@@ -1,6 +1,18 @@
-# Camp
+# Kontong Muay Thai
 
 A phone-first desk for a small Muay Thai gym. It replaces the whiteboard and the notebook: today’s classes, private sessions, passes, rooms, and who has paid.
+
+There are two builds of the same app.
+
+| | Demo | Live |
+| --- | --- | --- |
+| What it is | A sample gym in the browser, for showing the screens | The real Kontong book on Azure |
+| Command | `npm run build:demo` in `client` | `npm run build:live` in `client` |
+| Data | This phone only. Reset demo clears it. | Azure SQL. Two phones see the same book. |
+| How staff get in | Try as Owner, Trainer, or Student | Staff link, then email and password |
+| Where it runs | `ng serve`, and the preview at `muay-camp.apps.grok.bot` | `kontong-app` after the steps in [DEPLOY.md](DEPLOY.md) |
+
+`ng serve` is the demo. The Azure workflow runs `build:live`. Do not point students at the preview.
 
 The product is multi-gym from the first table — every row carries a `GymId` and behaviour comes from gym settings — but the app ships with one gym, **Kontong Muay Thai** in Bang Sao Thong, Samut Prakan. There is no per-gym code.
 
@@ -8,7 +20,7 @@ The public page is a list of sections the owner fills from fixed templates (hero
 
 Thai is the default language. English is one tap away. Money is Thai baht, dates are `dd/mm/yyyy`, and the gym clock is `Asia/Bangkok`. The database stores UTC.
 
-The public demo in the browser is not the live gym. Azure deploy, matching Mova, is in [DEPLOY.md](DEPLOY.md).
+## Run the demo locally
 
 You need the .NET 10 SDK, Node 22, and Docker.
 
@@ -67,17 +79,9 @@ They cover capacity, room double-booking (including a same-morning checkout), se
 
 Card payments, fight cards, multiple branches, and marketing tools are not in this version. The shape for later tables is in [docs/data-model.md](docs/data-model.md).
 
-## DTV programs
+## DTV
 
-A gym can offer Destination Thailand Visa training programs. The switch is off until the gym marks itself SAT-certified and saves a certificate number. Nothing here is custom to one gym.
-
-Students see the intake form, the refund text, the checklist, the status page, the emails, and the letter and receipt in English only. The owner’s DTV screens follow the rest of the app: Thai by default, English one tap away.
-
-Every embassy checklist row ships unverified. The student page labels those rows “To be verified - not guaranteed”. The owner sees the same warning in Thai and English. The app does not claim an embassy rule is confirmed. Students still have to check their embassy and [thaievisa.go.th](https://www.thaievisa.go.th). The gym only prepares training documents.
-
-Passport numbers and the passport photo are for the owner. A read is written to an audit row. The gym chooses how many days to keep the photo; after that the photo key is cleared. The owner can delete the passport data sooner.
-
-In the browser demo, open the public gym page and choose DTV, or as the owner open DTV applications. A sample student page is linked from that list. The people and passport numbers there are fictional (`X0000001`). The real database seed leaves DTV switched off.
+The public page lists the DTV training prices the owner saved on Packages. The request form asks for a name, an email, an arrival date, and an optional note. The student applies for the visa. The gym does not collect a passport on this form.
 
 ## Layout
 
@@ -94,15 +98,6 @@ client                        Angular PWA
 
 Slip photos use `IFileStorage`. `Storage:Provider=Local` writes to `App_Data/files`. `Azure` uses a private blob container. Nothing is uploaded unless that connection string is set.
 
-## Azure, when you are ready
+## Live
 
-Do not provision this from the repo. The cheap shape is:
-
-1. **Azure SQL**, Basic (5 DTU). Put the connection string in the API as `Database__ConnectionString` and `Database__Provider=SqlServer`. Leave `Database__Seed` false.
-2. **App Service**, Linux, Free F1 or Basic B1, runtime .NET 10. Deploy `src/GymDesk.Api`. The app applies migrations on startup.
-3. Set `Jwt__Key` to a long random string, `Jwt__Issuer` and `Jwt__Audience` to `GymDesk`, and `Cors__Origins__0` to the Static Web App origin.
-4. **Static Web Apps**, free tier. App location `client`, output `dist/client/browser`. Build command `npm ci && npx ng build`. No managed functions.
-5. **Storage account**, blob container `gymdesk`, private. Set `Storage__Provider=Azure`, `Storage__AzureConnectionString`, and `Storage__AzureContainer`.
-6. After the first login, open gym settings and enter the real PromptPay id. Change the demo passwords before anyone else can reach the site.
-
-Email stays on the log sender until `Smtp__Host` is set. LINE stays off until `Line__ChannelAccessToken` is set.
+The live site is the API and the Angular app together on Azure App Service, the same shape as Mova. Steps, names, and the GitHub Action are in [DEPLOY.md](DEPLOY.md). The first start creates Kontong, the packages, the rooms, and the one owner from `SeedOwner__Email`. It does not copy the demo students.

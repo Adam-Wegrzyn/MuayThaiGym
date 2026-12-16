@@ -4,6 +4,18 @@ Mova is `healthygultlog-app` in `rg-symptomtracker`, plan `plan-mova-beta`, Linu
 
 The Grok preview at `muay-camp.apps.grok.bot` stays the demo. Do not point students at it.
 
+## Two builds
+
+| | Demo | Live |
+| --- | --- | --- |
+| Angular | `npm run build:demo` (`ng serve` is this one) | `npm run build:live` |
+| Environment | `client/src/environments/environment.ts` | `client/src/environments/environment.prod.ts` |
+| Book | This browser | Azure SQL `sqldb-kontong` |
+| Staff | Try as Owner | The Staff link, then the owner email |
+| Host | Preview, or your laptop | `kontong-app` |
+
+The GitHub Action runs `build:live`. A push does not replace the preview.
+
 ## Names
 
 | | Mova | Kontong |

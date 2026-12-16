@@ -1,5 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
+import { environment } from '../../environments/environment';
 
 export interface Session {
   token: string;
@@ -54,7 +55,12 @@ function read(): Session | null {
   const raw = localStorage.getItem('camp-session');
   if (!raw) return null;
   try {
-    return JSON.parse(raw) as Session;
+    const session = JSON.parse(raw) as Session;
+    if (!environment.demo && session.token === 'demo-view') {
+      localStorage.removeItem('camp-session');
+      return null;
+    }
+    return session;
   } catch {
     return null;
   }

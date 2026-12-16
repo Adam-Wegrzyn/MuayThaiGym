@@ -46,7 +46,7 @@ jobs:
         working-directory: client
         run: |
           npm ci
-          npm run build -- --configuration production
+          npm run build:live
 
       - name: Copy SPA into the API
         id: spa

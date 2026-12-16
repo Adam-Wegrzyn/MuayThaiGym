@@ -177,6 +177,7 @@ const dict: Record<string, Record<Lang, string>> = {
   'err.invalid_code': { th: 'รหัสนี้ใช้ไม่ได้', en: 'That code is not valid' },
   'err.invalid_status': { th: 'เปลี่ยนสถานะแบบนี้ไม่ได้', en: 'That status change is not allowed' },
   'err.server_error': { th: 'มีบางอย่างผิดพลาด', en: 'Something went wrong' },
+  'err.invalid_file': { th: 'ใช้รูปภาพที่เล็กลง', en: 'Use a smaller photo' },
   'err.forbidden': { th: 'หน้านี้สำหรับเจ้าของค่าย', en: 'Only the owner can open this' },
   'st.Scheduled': { th: 'มีคลาส', en: 'Scheduled' },
   'st.Requested': { th: 'รอครู', en: 'Requested' },

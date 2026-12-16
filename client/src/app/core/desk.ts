@@ -148,6 +148,7 @@ interface Db {
     week: number;
     month: number;
     isActive?: boolean;
+    photo?: string;
   }[];
   settings: {
     name: string;
@@ -391,7 +392,7 @@ function pack(pid: string, name: string, nameTh: string, kind: string, sessionCo
 }
 
 function room(rid: string, name: string, nameTh: string, type: string, night: number, week: number, month: number) {
-  return { id: rid, name, nameTh, type, night, week, month, isActive: true };
+  return { id: rid, name, nameTh, type, night, week, month, isActive: true, photo: '' };
 }
 
 function student(sid: string, displayName: string, phone: string, lineId: string, email: string, priceTierId: string | null, passToken: string): Student {
@@ -533,6 +534,7 @@ function home(db: Db) {
     })),
     rooms: db.rooms.filter((row) => row.isActive !== false).map((row) => ({
       id: row.id, name: row.name, nameTh: row.nameTh, type: row.type, pricePerNight: row.night, pricePerWeek: row.week, pricePerMonth: row.month,
+      photo: row.photo || '',
       free: !db.stays.some((stay) => stay.roomId === row.id && stay.status !== 'Cancelled' && stay.checkIn <= today() && stay.checkOut > today()),
     })),
     slots: db.slots.filter((row) => row.status === 'Open' && row.date >= today()).map((row) => ({
@@ -976,9 +978,10 @@ export function deskHandle(path: string, method: string, rawBody: BodyInit | nul
     const raw = JSON.parse(String(rawBody ?? '{}')) as Record<string, unknown>;
     const created = room(`r-${Math.random().toString(36).slice(2, 8)}`, String(raw['name'] || 'Room'), String(raw['nameTh'] || ''), String(raw['type'] || 'Private'), Number(raw['publicPricePerNight'] || 0), Number(raw['publicPricePerWeek'] || 0), Number(raw['publicPricePerMonth'] || 0));
     created.isActive = true;
+    if (typeof raw['photo'] === 'string') created.photo = raw['photo'];
     db.rooms.push(created);
     save(db);
-    return { id: created.id, name: created.name, nameTh: created.nameTh, publicPricePerNight: created.night, publicPricePerWeek: created.week, publicPricePerMonth: created.month, isActive: true, occupied: false };
+    return { id: created.id, name: created.name, nameTh: created.nameTh, publicPricePerNight: created.night, publicPricePerWeek: created.week, publicPricePerMonth: created.month, isActive: true, occupied: false, photo: created.photo || '' };
   }
   if (method === 'PUT' && /\/api\/rooms\/[^/]+$/.test(url.pathname)) {
     if (!who || who.role !== 'Owner') fail('forbidden');
@@ -992,11 +995,12 @@ export function deskHandle(path: string, method: string, rawBody: BodyInit | nul
     item.week = Number(raw['publicPricePerWeek']);
     item.month = Number(raw['publicPricePerMonth']);
     if (raw['isActive'] !== undefined) item.isActive = Boolean(raw['isActive']);
+    if (typeof raw['photo'] === 'string') item.photo = raw['photo'];
     save(db);
-    return { id: item.id, name: item.name, nameTh: item.nameTh, publicPricePerNight: item.night, publicPricePerWeek: item.week, publicPricePerMonth: item.month, isActive: item.isActive !== false, occupied: roomTakenToday(db, item.id) };
+    return { id: item.id, name: item.name, nameTh: item.nameTh, publicPricePerNight: item.night, publicPricePerWeek: item.week, publicPricePerMonth: item.month, isActive: item.isActive !== false, occupied: roomTakenToday(db, item.id), photo: item.photo || '' };
   }
   if (method === 'GET' && url.pathname === '/api/rooms') {
-    return db.rooms.map((row) => ({ id: row.id, name: row.name, nameTh: row.nameTh, publicPricePerNight: row.night, publicPricePerWeek: row.week, publicPricePerMonth: row.month, isActive: row.isActive !== false, occupied: roomTakenToday(db, row.id) }));
+    return db.rooms.map((row) => ({ id: row.id, name: row.name, nameTh: row.nameTh, publicPricePerNight: row.night, publicPricePerWeek: row.week, publicPricePerMonth: row.month, isActive: row.isActive !== false, occupied: roomTakenToday(db, row.id), photo: row.photo || '' }));
   }
   if (method === 'GET' && url.pathname === '/api/rooms/occupancy') {
     return db.stays.filter((row) => row.status !== 'Cancelled').map((row) => ({

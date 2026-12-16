@@ -10,7 +10,7 @@ import { Qr } from '../ui/qr';
 
 interface ClassRow { id: string; name: string; nameTh: string; date: string; startTime: string; endTime: string; spotsLeft: number; trainerName: string; status: string; }
 interface Pack { id: string; name: string; nameTh: string; description: string; descriptionTh: string; publicPrice: number; includesAccommodation: boolean; durationDays: number | null; sessionCount: number | null; dtvEligible?: boolean; sessionsPerWeek?: number | null; }
-interface Room { id: string; name: string; nameTh: string; type: string; pricePerNight: number; pricePerWeek: number; pricePerMonth: number; free: boolean | null; }
+interface Room { id: string; name: string; nameTh: string; type: string; pricePerNight: number; pricePerWeek: number; pricePerMonth: number; free: boolean | null; photo?: string; }
 interface Slot { id: string; trainerName: string; date: string; startTime: string; endTime: string; }
 interface Home { gym: { name: string; address: string; mapsUrl?: string; phone: string; lineId: string }; upcoming: ClassRow[]; packages: Pack[]; rooms: Room[]; slots: Slot[]; }
 interface Checkout { passToken: string; amountDue: number; promptPayPayload: string | null; }
@@ -117,7 +117,11 @@ interface Checkout { passToken: string; amountDue: number; promptPayPayload: str
               <p>{{ text(section, 'body') }}</p>
               @for (room of home()?.rooms ?? []; track room.id; let i = $index) {
                 <article class="card room">
-                  @if (photos(section)[i] || photos(section)[0]; as shot) { <img class="card-photo" [src]="shot.url" [alt]="shot.altText" [style.object-position]="focus(shot)" /> }
+                  @if (room.photo) {
+                    <img class="card-photo" [src]="room.photo" [alt]="room.name" />
+                  } @else if (photos(section)[i] || photos(section)[0]; as shot) {
+                    <img class="card-photo" [src]="shot.url" [alt]="shot.altText" [style.object-position]="focus(shot)" />
+                  }
                   <h2>{{ i18n.lang() === 'th' && room.nameTh ? room.nameTh : room.name }}</h2>
                   <p>{{ i18n.baht(room.pricePerNight) }} · {{ i18n.baht(room.pricePerWeek) }} · {{ i18n.baht(room.pricePerMonth) }}</p>
                   <p>{{ room.free === false ? i18n.t('occupied') : i18n.t('free') }}</p>

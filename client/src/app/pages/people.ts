@@ -107,7 +107,7 @@ export class StudentPage {
   }
 }
 
-interface RoomEdit { id: string; name: string; nameTh: string; publicPricePerNight: number; publicPricePerWeek: number; publicPricePerMonth: number; isActive: boolean; occupied: boolean; }
+interface RoomEdit { id: string; name: string; nameTh: string; publicPricePerNight: number; publicPricePerWeek: number; publicPricePerMonth: number; isActive: boolean; occupied: boolean; photo: string; }
 
 @Component({
   selector: 'app-rooms',
@@ -116,6 +116,10 @@ interface RoomEdit { id: string; name: string; nameTh: string; publicPricePerNig
     <h1>{{ i18n.t('rooms') }}</h1>
     @for (room of rooms(); track room.id) {
       <article class="card room">
+        @if (room.photo) { <img class="card-photo" [src]="room.photo" [alt]="room.name" /> }
+        <label class="btn ghost">{{ i18n.t('changePhoto') }}
+          <input hidden type="file" accept="image/*" (change)="photo(room, $event)" />
+        </label>
         <label class="field">{{ i18n.t('nameEn') }} <input [(ngModel)]="room.name" /></label>
         <label class="field">{{ i18n.t('nameTh') }} <input [(ngModel)]="room.nameTh" /></label>
         <label class="field">{{ i18n.t('perNight') }} <input type="number" [(ngModel)]="room.publicPricePerNight" /></label>
@@ -153,12 +157,24 @@ export class RoomsPage {
   readonly error = signal('');
   draft = { name: '', nameTh: '', night: 0, week: 0, month: 0 };
   constructor() { void this.load(); }
+  async photo(room: RoomEdit, event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    this.error.set('');
+    try {
+      room.photo = await compress(file);
+      await this.save(room);
+    } catch (err) { this.error.set(this.i18n.error(err)); }
+  }
   async save(room: RoomEdit): Promise<void> {
     this.error.set('');
     try {
       await this.api.put(`/api/rooms/${room.id}`, {
         name: room.name, nameTh: room.nameTh, isActive: room.isActive,
         publicPricePerNight: Number(room.publicPricePerNight), publicPricePerWeek: Number(room.publicPricePerWeek), publicPricePerMonth: Number(room.publicPricePerMonth),
+        photo: room.photo || '',
       });
       this.savedId.set(room.id);
       await this.load();
@@ -178,4 +194,22 @@ export class RoomsPage {
     this.rooms.set(await this.api.get('/api/rooms'));
     this.stays.set(await this.api.get(`/api/rooms/occupancy?from=${start}&to=2027-12-31`));
   }
+}
+
+function compress(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => {
+      const scale = Math.min(1, 1280 / Math.max(image.width, image.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(image.width * scale));
+      canvas.height = Math.max(1, Math.round(image.height * scale));
+      canvas.getContext('2d')?.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const url = canvas.toDataURL('image/webp', 0.72);
+      if (url.length > 1_500_000) reject(new Error('invalid_file'));
+      else resolve(url);
+    };
+    image.onerror = () => reject(new Error('invalid_file'));
+    image.src = URL.createObjectURL(file);
+  });
 }

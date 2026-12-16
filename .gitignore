@@ -7,6 +7,7 @@ App_Data/
 client/node_modules/
 client/dist/
 client/.angular/
+src/GymDesk.Api/wwwroot/
 *.log
 .env
 appsettings.Production.json

@@ -185,6 +185,61 @@ public static class DbSeeder
         await db.SaveChangesAsync(ct);
     }
 
+    public static async Task SeedLiveAsync(IServiceProvider services, IConfiguration config, CancellationToken ct = default)
+    {
+        var db = services.GetRequiredService<GymDeskDbContext>();
+        if (await db.Gyms.AnyAsync(ct))
+            return;
+        var email = config["SeedOwner:Email"];
+        var password = config["SeedOwner:Password"];
+        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
+            return;
+
+        var gym = new Gym
+        {
+            Name = "Kontong Muay Thai",
+            Slug = "muay-thai-gym",
+            TimeZoneId = "Asia/Bangkok",
+            Currency = "THB",
+            TaglineTh = "ค่ายมวยกรทอง มวยไทยมากว่า 35 ปี",
+            TaglineEn = "Kontong Muay Thai. Over 35 years.",
+            Address = "29/3 Sisa Chorakhe Yai, Bang Sao Thong, Samut Prakan 10570",
+            MerchantName = "Kontong Muay Thai",
+            City = "Samut Prakan",
+            CancellationNoticeHours = 24,
+            NoShowCountsAsUsed = true,
+            LateCancelCountsAsUsed = true,
+            PrivateSessionPrice = 800,
+            DefaultLanguage = "th",
+            LegalName = "Kontong Muay Thai",
+            DtvTurnaroundEn = "The gym aims to prepare the letter within 3 working days after payment. This is the gym's own target.",
+            DtvTurnaroundTh = "ค่ายตั้งใจเตรียมจดหมายภายใน 3 วันทำการหลังชำระเงิน นี่คือเป้าหมายของค่ายเอง",
+            DtvRefundEn = "A refund of the training fee follows the gym's written policy. The visa decision is not the gym's.",
+            DtvRefundTh = "การคืนค่าฝึกเป็นไปตามนโยบายของค่าย การตัดสินวีซ่าไม่ใช่หน้าที่ของค่าย"
+        };
+        db.Gyms.Add(gym);
+        var local = new PriceTier { GymId = gym.Id, Name = "Local", NameTh = "คนท้องถิ่น", IsHidden = true, SortOrder = 1 };
+        db.PriceTiers.Add(local);
+        Pack(db, gym, local, "Drop-in", "รายครั้ง", PackageKind.DropIn, 1, 1, false, 500, 350, 1);
+        Pack(db, gym, local, "10 Sessions", "10 ครั้ง", PackageKind.Sessions, 10, 60, false, 4500, 3200, 2);
+        Pack(db, gym, local, "1 Week", "1 สัปดาห์", PackageKind.Weekly, null, 7, false, 3500, 2500, 3);
+        Pack(db, gym, local, "1 Month", "1 เดือน", PackageKind.Monthly, null, 30, false, 9000, 6500, 4);
+        Pack(db, gym, local, "1 Month + Room", "1 เดือน + ห้อง", PackageKind.Monthly, null, 30, true, 18000, 14000, 5);
+        Pack(db, gym, local, "3 Months", "3 เดือน", PackageKind.MultiMonth, null, 90, false, 24000, 18000, 6);
+        var one = Pack(db, gym, local, "6 months, 1 session a day", "6 เดือน วันละ 1 เซสชัน", PackageKind.MultiMonth, null, 180, false, 45000, 45000, 8);
+        one.DtvEligible = true;
+        one.SessionsPerWeek = 6;
+        var two = Pack(db, gym, local, "6 months, morning and evening", "6 เดือน เช้าและเย็น", PackageKind.MultiMonth, null, 180, false, 54000, 54000, 9);
+        two.DtvEligible = true;
+        two.SessionsPerWeek = 12;
+        Room(db, gym, local, "Bungalow 1", "บังกะโล 1", RoomType.Private, 800, 4500, 12000, 600, 3500, 9000, 1);
+        Room(db, gym, local, "Bungalow 2", "บังกะโล 2", RoomType.Private, 800, 4500, 12000, 600, 3500, 9000, 2);
+        Room(db, gym, local, "Fan Room", "ห้องพัดลม", RoomType.Shared, 400, 2500, 7000, 300, 1800, 5000, 3);
+        Room(db, gym, local, "Dorm Bed", "เตียงหอพัก", RoomType.Dorm, 250, 1500, 4000, 200, 1200, 3000, 4);
+        await db.SaveChangesAsync(ct);
+        await User(services.GetRequiredService<UserManager<AppUser>>(), email.Trim(), "Owner", gym.Id, Roles.Owner, null, null, password);
+    }
+
     private static Package Pack(GymDeskDbContext db, Gym gym, PriceTier local, string name, string nameTh, PackageKind kind, int? sessions, int? days, bool room, decimal price, decimal localPrice, int sort)
     {
         var package = new Package
@@ -232,13 +287,13 @@ public static class DbSeeder
         return student;
     }
 
-    private static async Task<AppUser> User(UserManager<AppUser> users, string email, string name, Guid gymId, string role, Guid? studentId, Guid? trainerId)
+    private static async Task<AppUser> User(UserManager<AppUser> users, string email, string name, Guid gymId, string role, Guid? studentId, Guid? trainerId, string? password = null)
     {
         var user = new AppUser
         {
             UserName = email, Email = email, DisplayName = name, GymId = gymId, StudentId = studentId, TrainerId = trainerId, PreferredLanguage = "th"
         };
-        var result = await users.CreateAsync(user, DemoPassword);
+        var result = await users.CreateAsync(user, password ?? DemoPassword);
         if (!result.Succeeded)
             throw new InvalidOperationException(string.Join(" ", result.Errors.Select(error => error.Description)));
         await users.AddToRoleAsync(user, role);
@@ -341,6 +396,9 @@ public static class DatabaseStartup
         using var scope = services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<GymDeskDbContext>();
         await db.Database.MigrateAsync();
-        await DbSeeder.SeedAsync(scope.ServiceProvider, config.GetValue("Database:Seed", false));
+        var demo = config.GetValue("Database:Seed", false);
+        await DbSeeder.SeedAsync(scope.ServiceProvider, demo);
+        if (!demo)
+            await DbSeeder.SeedLiveAsync(scope.ServiceProvider, config);
     }
 }

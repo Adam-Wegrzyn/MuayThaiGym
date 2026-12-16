@@ -17,8 +17,9 @@ public static class DependencyInjection
     public static IServiceCollection AddGymDesk(this IServiceCollection services, IConfiguration config)
     {
         var provider = config["Database:Provider"] ?? "SqlServer";
-        var connection = config["Database:ConnectionString"]
-            ?? throw new InvalidOperationException("Database:ConnectionString is required.");
+        var connection = config.GetConnectionString("prodConnection")
+            ?? config["Database:ConnectionString"]
+            ?? throw new InvalidOperationException("Set ConnectionStrings:prodConnection or Database:ConnectionString.");
         services.AddDbContext<GymDeskDbContext>(options =>
         {
             if (provider.Equals("Postgres", StringComparison.OrdinalIgnoreCase) || provider.Equals("PostgreSQL", StringComparison.OrdinalIgnoreCase))

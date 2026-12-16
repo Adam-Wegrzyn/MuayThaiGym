@@ -8,7 +8,7 @@ The public page is a list of sections the owner fills from fixed templates (hero
 
 Thai is the default language. English is one tap away. Money is Thai baht, dates are `dd/mm/yyyy`, and the gym clock is `Asia/Bangkok`. The database stores UTC.
 
-## Run it locally
+The public demo in the browser is not the live gym. Azure deploy, matching Mova, is in [DEPLOY.md](DEPLOY.md).
 
 You need the .NET 10 SDK, Node 22, and Docker.
 
@@ -18,7 +18,7 @@ dotnet tool restore
 dotnet run --project src/GymDesk.Api
 ```
 
-The API listens on [http://127.0.0.1:5288](http://127.0.0.1:5288). On first launch in Development it migrates the database and seeds Muay Thai Gym.
+The API listens on [http://127.0.0.1:5288](http://127.0.0.1:5288). On first launch in Development it migrates the database and seeds demo data. Production does not.
 
 ```bash
 cd client

@@ -33,9 +33,12 @@ app.UseMiddleware<ExceptionMiddleware>();
 app.UseCors("app");
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseDefaultFiles();
+app.UseStaticFiles();
 app.MapControllers();
 app.MapOpenApi();
 app.MapGet("/api/health", () => Results.Ok(new { ok = true }));
+app.MapFallbackToFile("index.html");
 app.Run();
 
 public partial class Program;

@@ -1,0 +1,121 @@
+name: Build, migrate, and deploy
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'src/**'
+      - 'client/**'
+      - '.github/workflows/main_kontong-app.yml'
+  workflow_dispatch:
+
+env:
+  AZURE_WEBAPP_NAME: kontong-app
+  AZURE_RESOURCE_GROUP: rg-kontong
+  AZURE_SQL_SERVER: sql-kontong
+  DOTNET_NOLOGO: true
+
+jobs:
+  build-migrate-deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: Production
+      url: https://kontong-app.azurewebsites.net
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            9.0.x
+            10.0.x
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - name: Build Angular SPA
+        working-directory: client
+        run: |
+          npm ci
+          npm run build -- --configuration production
+
+      - name: Copy SPA into the API
+        id: spa
+        run: |
+          mkdir -p src/GymDesk.Api/wwwroot
+          if [ -d client/dist/client/browser ]; then
+            cp -R client/dist/client/browser/. src/GymDesk.Api/wwwroot/
+          else
+            cp -R client/dist/client/. src/GymDesk.Api/wwwroot/
+          fi
+          test -f src/GymDesk.Api/wwwroot/index.html
+
+      - name: Check Azure credentials
+        id: azure
+        env:
+          AZURE_CREDENTIALS: ${{ secrets.AZURE_CREDENTIALS }}
+        run: |
+          if [ -n "$AZURE_CREDENTIALS" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Azure login
+        if: steps.azure.outputs.enabled == 'true'
+        uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      - name: Apply EF migrations
+        if: steps.azure.outputs.enabled == 'true'
+        env:
+          SQL_CONNECTION: ${{ secrets.SQL_PROD_CONNECTION }}
+        run: |
+          set -euo pipefail
+          CONN="${SQL_CONNECTION:-}"
+          if [ -z "$CONN" ]; then
+            CONN=$(az webapp config connection-string list \
+              -g "$AZURE_RESOURCE_GROUP" \
+              -n "$AZURE_WEBAPP_NAME" \
+              --query "[?name=='prodConnection'].value" -o tsv)
+          fi
+          if [ -z "$CONN" ]; then
+            echo "No prodConnection on the web app and no SQL_PROD_CONNECTION secret."
+            exit 1
+          fi
+          RUNNER_IP=$(curl -fsS https://api.ipify.org)
+          az sql server firewall-rule create \
+            -g "$AZURE_RESOURCE_GROUP" \
+            -s "$AZURE_SQL_SERVER" \
+            -n GitHubActionsDeploy \
+            --start-ip-address "$RUNNER_IP" \
+            --end-ip-address "$RUNNER_IP"
+          trap 'az sql server firewall-rule delete -g "$AZURE_RESOURCE_GROUP" -s "$AZURE_SQL_SERVER" -n GitHubActionsDeploy || true' EXIT
+          dotnet tool update --global dotnet-ef --version 10.0.15
+          export PATH="$PATH:$HOME/.dotnet/tools"
+          dotnet build src/GymDesk.Infrastructure/GymDesk.Infrastructure.csproj -c Release --verbosity minimal
+          dotnet ef database update \
+            --project src/GymDesk.Infrastructure/GymDesk.Infrastructure.csproj \
+            --startup-project src/GymDesk.Api/GymDesk.Api.csproj \
+            --connection "$CONN"
+
+      - name: Publish server
+        if: always() && steps.spa.outcome == 'success'
+        run: dotnet publish src/GymDesk.Api/GymDesk.Api.csproj -c Release -o "${{ github.workspace }}/publish"
+
+      - name: Deploy to Azure Web App
+        if: always() && steps.spa.outcome == 'success' && steps.azure.outputs.enabled == 'true'
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ env.AZURE_WEBAPP_NAME }}
+          package: ${{ github.workspace }}/publish

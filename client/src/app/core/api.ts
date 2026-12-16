@@ -1,4 +1,5 @@
 import { Injectable, inject, signal } from '@angular/core';
+import { environment } from '../../environments/environment';
 import { Auth } from './auth';
 import { deskHandle } from './desk';
 
@@ -35,7 +36,10 @@ export class Api {
     if (token) headers['Authorization'] = `Bearer ${token}`;
     const response = await fetch(path, { method: 'POST', headers, body: data });
     const type = response.headers.get('content-type') ?? '';
-    if (!type.includes('json') && response.status !== 204) return deskHandle(path, 'POST', JSON.stringify({ fileName: file.name }), this.auth.token()) as T;
+    if (!type.includes('json') && response.status !== 204) {
+      if (!environment.useDesk) throw new Error('server_error');
+      return deskHandle(path, 'POST', JSON.stringify({ fileName: file.name }), this.auth.token()) as T;
+    }
     return this.interpret(path, 'POST', null, response);
   }
 
@@ -56,6 +60,7 @@ export class Api {
     if (response.status === 204) return undefined as T;
     const type = response.headers.get('content-type') ?? '';
     if (!type.includes('json')) {
+      if (!environment.useDesk) throw new Error('server_error');
       this.desk.set(true);
       return deskHandle(path, method, rawBody, this.auth.token()) as T;
     }

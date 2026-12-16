@@ -71,13 +71,13 @@ az webapp config connection-string set -g $RG -n $APP --connection-string-type S
 az webapp config appsettings delete -g rg-kontong -n kontong-app --setting-names SeedOwner__Email SeedOwner__Password
 ```
 
-Then change the password from the app when you add that screen, or set a new one in Azure only for the first login and change it in the database. Do not leave the first password in App Settings.
+The password you chose stays on that owner account. There is no change-password screen yet, so keep the password you set here. Do not leave it in App Settings after the first login.
 
-## 3. GitHub Action
+## 3. GitHub, same as Mova
 
-Workflow: `.github/workflows/main_kontong-app.yml`
+Mova deploys from GitHub Actions on `Adam-Wegrzyn/FodmapLog`, branch `master`. Kontong uses the same kind of workflow, on branch `main`, file `.github/workflows/main_kontong-app.yml`.
 
-On every push to `main` it builds the Angular app into `src/GymDesk.Api/wwwroot`, applies EF migrations, and deploys `kontong-app`. The API also runs `Database.Migrate()` on startup.
+Create a private repo `Adam-Wegrzyn/kontong` and push `main` to it. Add the secret on that repo (Settings → Secrets and variables → Actions → `AZURE_CREDENTIALS`). A push to `main` then builds the Angular app into `src/GymDesk.Api/wwwroot`, applies EF migrations, and deploys `kontong-app`. The API also runs `Database.Migrate()` on startup.
 
 Secret, same shape as Mova's `AZURE_CREDENTIALS`:
 
@@ -91,6 +91,13 @@ Secret, same shape as Mova's `AZURE_CREDENTIALS`:
 ```
 
 The service principal needs Contributor on `rg-kontong`. If you reuse `sp-mova-beta`, add that role. It currently only covers `rg-symptomtracker`.
+
+```bash
+az role assignment create \
+  --assignee <AZURE_CLIENT_ID> \
+  --role Contributor \
+  --scope /subscriptions/6fad62f1-1e94-42be-81af-98c4be1fc740/resourceGroups/rg-kontong
+```
 
 Optional: `SQL_PROD_CONNECTION` if you do not want the job to read `prodConnection` from the web app.
 

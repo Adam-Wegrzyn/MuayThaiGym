@@ -30,7 +30,7 @@ The GitHub Action runs `build:live`. A push does not replace the preview.
 
 Reuse the subscription you already use for Mova (`6fad62f1-1e94-42be-81af-98c4be1fc740`). Give `sp-mova-beta` Contributor on `rg-muaythaigym`, or create `sp-muaythaigym` the same way. Do not reuse Mova's SQL password, JWT key, or database.
 
-`plan-kontong` is already in Poland Central. Azure does not rename a plan. Create `plan-muaythaigym` with the script below, then stop `plan-kontong` so it does not keep billing.
+`rg-kontong` is already in the portal, with `kontong-app`, `plan-kontong`, and `sql-kontong`. Azure does not rename those. Create the `muaythaigym` names below, then delete the old group.
 
 ## 1. Create the resources (once)
 
@@ -61,6 +61,12 @@ az sql server firewall-rule create -g $RG -s $SQL_SERVER -n AllowAzureServices -
 ```
 
 Basic is enough to start. Mova uses a larger dev database. You can scale `sqldb-muaythaigym` later the same way you scale `sqldb-symptom-tracker`.
+
+After the new app and database exist, remove the old names. This deletes `kontong-app`, `plan-kontong`, and `sql-kontong`.
+
+```bash
+az group delete -n rg-kontong --yes --no-wait
+```
 
 ## 2. App settings
 

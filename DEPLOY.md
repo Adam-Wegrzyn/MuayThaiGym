@@ -97,7 +97,7 @@ The password you chose stays on that owner account. There is no change-password 
 
 Mova deploys from GitHub Actions on `Adam-Wegrzyn/FodmapLog`, branch `master`. This app uses the same kind of workflow, on branch `main`, file `.github/workflows/main_muaythaigym-app.yml`.
 
-Create a private repo `Adam-Wegrzyn/muaythaigym` and push `main` to it. Add the secret on that repo (Settings → Secrets and variables → Actions → `AZURE_CREDENTIALS`). A push to `main` then builds the Angular app into `src/GymDesk.Api/wwwroot`, applies EF migrations, and deploys `muaythaigym-app`. The API also runs `Database.Migrate()` on startup.
+The GitHub repo is [Adam-Wegrzyn/MuayThaiGym](https://github.com/Adam-Wegrzyn/MuayThaiGym). Push `main` to it. Add the secret on that repo (Settings → Secrets and variables → Actions → `AZURE_CREDENTIALS`). A push to `main` then builds the Angular app into `src/GymDesk.Api/wwwroot`, applies EF migrations, and deploys `muaythaigym-app`. The API also runs `Database.Migrate()` on startup.
 
 Secret, same shape as Mova's `AZURE_CREDENTIALS`:
 

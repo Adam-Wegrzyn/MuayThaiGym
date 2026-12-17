@@ -46,7 +46,7 @@ SQL_SERVER=sql-muaythaigym
 SQL_DB=sqldb-muaythaigym
 SQL_USER=adam
 
-echo "SQL admin password:"
+echo "SQL admin password (8 or more characters, with upper case, lower case, and a number):"
 read -s SQL_PASS
 echo
 

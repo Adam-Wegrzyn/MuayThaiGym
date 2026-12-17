@@ -1,6 +1,6 @@
-# Azure deploy (Kontong), same shape as Mova
+# Azure deploy, same shape as Mova
 
-Mova is `healthygultlog-app` in `rg-symptomtracker`, plan `plan-mova-beta`, Linux B1, `DOTNETCORE|10.0`, Azure SQL, and a GitHub Action that builds the Angular app into the API and zip-deploys it. Kontong uses that same shape with its own names. The published site is the API plus the Angular app. It does not use the browser demo.
+Mova is `healthygultlog-app` in `rg-symptomtracker`, plan `plan-mova-beta`, Linux B1, `DOTNETCORE|10.0`, Azure SQL, and a GitHub Action that builds the Angular app into the API and zip-deploys it. This app uses that same shape. The Azure names are the product, Muay Thai Gym. Kontong is the first gym stored in the database, not the name of the server. The published site is the API plus the Angular app. It does not use the browser demo.
 
 The Grok preview at `muay-camp.apps.grok.bot` stays the demo. Do not point students at it.
 
@@ -10,25 +10,27 @@ The Grok preview at `muay-camp.apps.grok.bot` stays the demo. Do not point stude
 | --- | --- | --- |
 | Angular | `npm run build:demo` (`ng serve` is this one) | `npm run build:live` |
 | Environment | `client/src/environments/environment.ts` | `client/src/environments/environment.prod.ts` |
-| Book | This browser | Azure SQL `sqldb-kontong` |
+| Book | This browser | Azure SQL `sqldb-muaythaigym` |
 | Staff | Try as Owner | The Staff link, then the owner email |
-| Host | Preview, or your laptop | `kontong-app` |
+| Host | Preview, or your laptop | `muaythaigym-app` |
 
 The GitHub Action runs `build:live`. A push does not replace the preview.
 
 ## Names
 
-| | Mova | Kontong |
+| | Mova | Muay Thai Gym |
 |---|---|---|
-| Resource group | `rg-symptomtracker` | `rg-kontong` |
-| Plan | `plan-mova-beta` | `plan-kontong` |
-| App Service | `healthygultlog-app` | `kontong-app` |
-| URL | https://healthygultlog-app.azurewebsites.net | https://kontong-app.azurewebsites.net |
-| SQL server | `sql-symptom-tracker-dev` | `sql-kontong` |
-| Database | `sqldb-symptom-tracker` | `sqldb-kontong` |
+| Resource group | `rg-symptomtracker` | `rg-muaythaigym` |
+| Plan | `plan-mova-beta` | `plan-muaythaigym` |
+| App Service | `healthygultlog-app` | `muaythaigym-app` |
+| URL | https://healthygultlog-app.azurewebsites.net | https://muaythaigym-app.azurewebsites.net |
+| SQL server | `sql-symptom-tracker-dev` | `sql-muaythaigym` |
+| Database | `sqldb-symptom-tracker` | `sqldb-muaythaigym` |
 | Region | Poland Central | Poland Central, same as Mova |
 
-Reuse the subscription you already use for Mova (`6fad62f1-1e94-42be-81af-98c4be1fc740`). Give `sp-mova-beta` Contributor on `rg-kontong`, or create `sp-kontong` the same way. Do not reuse Mova's SQL password, JWT key, or database.
+Reuse the subscription you already use for Mova (`6fad62f1-1e94-42be-81af-98c4be1fc740`). Give `sp-mova-beta` Contributor on `rg-muaythaigym`, or create `sp-muaythaigym` the same way. Do not reuse Mova's SQL password, JWT key, or database.
+
+`plan-kontong` is already in Poland Central. Azure does not rename a plan. Create `plan-muaythaigym` with the script below, then stop `plan-kontong` so it does not keep billing.
 
 ## 1. Create the resources (once)
 
@@ -36,12 +38,12 @@ Cloud Shell. Pick a SQL admin password and keep it. Do not commit it.
 
 ```bash
 az account set --subscription 6fad62f1-1e94-42be-81af-98c4be1fc740
-RG=rg-kontong
+RG=rg-muaythaigym
 LOC=polandcentral
-APP=kontong-app
-PLAN=plan-kontong
-SQL_SERVER=sql-kontong
-SQL_DB=sqldb-kontong
+APP=muaythaigym-app
+PLAN=plan-muaythaigym
+SQL_SERVER=sql-muaythaigym
+SQL_DB=sqldb-muaythaigym
 SQL_USER=adam
 
 echo "SQL admin password:"
@@ -58,7 +60,7 @@ az sql db create -g $RG -s $SQL_SERVER -n $SQL_DB --service-objective Basic
 az sql server firewall-rule create -g $RG -s $SQL_SERVER -n AllowAzureServices --start-ip-address 0.0.0.0 --end-ip-address 0.0.0.0
 ```
 
-Basic is enough to start. Mova uses a larger dev database. You can scale `sqldb-kontong` later the same way you scale `sqldb-symptom-tracker`.
+Basic is enough to start. Mova uses a larger dev database. You can scale `sqldb-muaythaigym` later the same way you scale `sqldb-symptom-tracker`.
 
 ## 2. App settings
 
@@ -70,7 +72,7 @@ az webapp config appsettings set -g $RG -n $APP --settings \
   Jwt__Issuer=GymDesk \
   Jwt__Audience=GymDesk \
   Database__Seed=false \
-  SeedOwner__Email="you@kontong.test" \
+  SeedOwner__Email="adamwegrzyn.it@gmail.com" \
   SeedOwner__Password="change-this-once"
 
 az webapp config connection-string set -g $RG -n $APP --connection-string-type SQLAzure \
@@ -80,16 +82,16 @@ az webapp config connection-string set -g $RG -n $APP --connection-string-type S
 `SeedOwner__Email` and `SeedOwner__Password` run only while the database has no gym. The first start creates Kontong Muay Thai, the packages, the four rooms, and that one owner. It does not create demo students. After you have logged in, delete those two settings:
 
 ```bash
-az webapp config appsettings delete -g rg-kontong -n kontong-app --setting-names SeedOwner__Email SeedOwner__Password
+az webapp config appsettings delete -g rg-muaythaigym -n muaythaigym-app --setting-names SeedOwner__Email SeedOwner__Password
 ```
 
 The password you chose stays on that owner account. There is no change-password screen yet, so keep the password you set here. Do not leave it in App Settings after the first login.
 
 ## 3. GitHub, same as Mova
 
-Mova deploys from GitHub Actions on `Adam-Wegrzyn/FodmapLog`, branch `master`. Kontong uses the same kind of workflow, on branch `main`, file `.github/workflows/main_kontong-app.yml`.
+Mova deploys from GitHub Actions on `Adam-Wegrzyn/FodmapLog`, branch `master`. This app uses the same kind of workflow, on branch `main`, file `.github/workflows/main_muaythaigym-app.yml`.
 
-Create a private repo `Adam-Wegrzyn/kontong` and push `main` to it. Add the secret on that repo (Settings → Secrets and variables → Actions → `AZURE_CREDENTIALS`). A push to `main` then builds the Angular app into `src/GymDesk.Api/wwwroot`, applies EF migrations, and deploys `kontong-app`. The API also runs `Database.Migrate()` on startup.
+Create a private repo `Adam-Wegrzyn/muaythaigym` and push `main` to it. Add the secret on that repo (Settings → Secrets and variables → Actions → `AZURE_CREDENTIALS`). A push to `main` then builds the Angular app into `src/GymDesk.Api/wwwroot`, applies EF migrations, and deploys `muaythaigym-app`. The API also runs `Database.Migrate()` on startup.
 
 Secret, same shape as Mova's `AZURE_CREDENTIALS`:
 
@@ -102,20 +104,20 @@ Secret, same shape as Mova's `AZURE_CREDENTIALS`:
 }
 ```
 
-The service principal needs Contributor on `rg-kontong`. If you reuse `sp-mova-beta`, add that role. It currently only covers `rg-symptomtracker`.
+The service principal needs Contributor on `rg-muaythaigym`. If you reuse `sp-mova-beta`, add that role. It currently only covers `rg-symptomtracker`.
 
 ```bash
 az role assignment create \
   --assignee <AZURE_CLIENT_ID> \
   --role Contributor \
-  --scope /subscriptions/6fad62f1-1e94-42be-81af-98c4be1fc740/resourceGroups/rg-kontong
+  --scope /subscriptions/6fad62f1-1e94-42be-81af-98c4be1fc740/resourceGroups/rg-muaythaigym
 ```
 
 Optional: `SQL_PROD_CONNECTION` if you do not want the job to read `prodConnection` from the web app.
 
 ## 4. What you do after the first deploy
 
-1. Open https://kontong-app.azurewebsites.net and sign in with the owner email.
+1. Open https://muaythaigym-app.azurewebsites.net and sign in with the owner email.
 2. In Gym settings, set the real phone, LINE, and PromptPay. The database starts with those empty.
 3. Upload room photos. The starter pictures are not copied into the live database.
 4. Add the trainers. The live database does not include the demo coaches or the demo students.

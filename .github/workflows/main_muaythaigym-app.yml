@@ -7,13 +7,13 @@ on:
     paths:
       - 'src/**'
       - 'client/**'
-      - '.github/workflows/main_kontong-app.yml'
+      - '.github/workflows/main_muaythaigym-app.yml'
   workflow_dispatch:
 
 env:
-  AZURE_WEBAPP_NAME: kontong-app
-  AZURE_RESOURCE_GROUP: rg-kontong
-  AZURE_SQL_SERVER: sql-kontong
+  AZURE_WEBAPP_NAME: muaythaigym-app
+  AZURE_RESOURCE_GROUP: rg-muaythaigym
+  AZURE_SQL_SERVER: sql-muaythaigym
   DOTNET_NOLOGO: true
 
 jobs:
@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: Production
-      url: https://kontong-app.azurewebsites.net
+      url: https://muaythaigym-app.azurewebsites.net
     permissions:
       contents: read
 

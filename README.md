@@ -10,7 +10,7 @@ There are two builds of the same app.
 | Command | `npm run build:demo` in `client` | `npm run build:live` in `client` |
 | Data | This phone only. Reset demo clears it. | Azure SQL. Two phones see the same book. |
 | How staff get in | Try as Owner, Trainer, or Student | Staff link, then email and password |
-| Where it runs | `ng serve`, and the preview at `muay-camp.apps.grok.bot` | `kontong-app` after the steps in [DEPLOY.md](DEPLOY.md) |
+| Where it runs | `ng serve`, and the preview at `muay-camp.apps.grok.bot` | `muaythaigym-app` after the steps in [DEPLOY.md](DEPLOY.md) |
 
 `ng serve` is the demo. The Azure workflow runs `build:live`. Do not point students at the preview.
 

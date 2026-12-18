@@ -101,10 +101,9 @@ jobs:
             --start-ip-address "$RUNNER_IP" \
             --end-ip-address "$RUNNER_IP"
           trap 'az sql server firewall-rule delete -g "$AZURE_RESOURCE_GROUP" -s "$AZURE_SQL_SERVER" -n GitHubActionsDeploy || true' EXIT
-          dotnet tool update --global dotnet-ef --version 10.0.15
-          export PATH="$PATH:$HOME/.dotnet/tools"
+          dotnet tool restore
           dotnet build src/GymDesk.Infrastructure/GymDesk.Infrastructure.csproj -c Release --verbosity minimal
-          dotnet ef database update \
+          dotnet tool run dotnet-ef database update \
             --project src/GymDesk.Infrastructure/GymDesk.Infrastructure.csproj \
             --startup-project src/GymDesk.Api/GymDesk.Api.csproj \
             --connection "$CONN"

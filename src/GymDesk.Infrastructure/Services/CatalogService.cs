@@ -222,31 +222,65 @@ public sealed class RoomService(GymOps ops) : IRoomService
             : new Room { GymId = gym.Id };
         if (id is null)
             ops.Db.Rooms.Add(room);
+        if (string.IsNullOrWhiteSpace(request.Name))
+            throw new AppException("invalid_value", "A room needs a name.");
         room.Name = request.Name.Trim();
         room.NameTh = request.NameTh?.Trim();
-        room.Type = Fields.EnumOf<RoomType>(request.Type);
+        if (!string.IsNullOrWhiteSpace(request.Type))
+            room.Type = Fields.EnumOf<RoomType>(request.Type);
+        else if (id is null)
+            room.Type = RoomType.Private;
         room.PublicPricePerNight = request.PublicPricePerNight;
         room.PublicPricePerWeek = request.PublicPricePerWeek;
         room.PublicPricePerMonth = request.PublicPricePerMonth;
-        room.IsActive = request.IsActive;
-        room.SortOrder = request.SortOrder;
-        ops.Db.RoomTierPrices.RemoveRange(room.TierPrices);
-        room.TierPrices.Clear();
-        foreach (var tier in request.TierPrices ?? [])
+        room.IsActive = id is null || request.IsActive;
+        if (id is null)
+            room.SortOrder = request.SortOrder > 0 ? request.SortOrder : (await ops.Db.Rooms.Where(r => r.GymId == gym.Id).MaxAsync(r => (int?)r.SortOrder, ct) ?? 0) + 1;
+        else if (request.SortOrder > 0)
+            room.SortOrder = request.SortOrder;
+        if (request.TierPrices is not null)
         {
-            room.TierPrices.Add(new RoomTierPrice
+            ops.Db.RoomTierPrices.RemoveRange(room.TierPrices);
+            room.TierPrices.Clear();
+            foreach (var tier in request.TierPrices)
             {
-                GymId = gym.Id,
-                RoomId = room.Id,
-                PriceTierId = tier.PriceTierId,
-                Period = Fields.EnumOf<RatePeriod>(tier.Period),
-                Mode = Fields.EnumOf<PricingMode>(tier.Mode),
-                Amount = tier.Amount
-            });
+                room.TierPrices.Add(new RoomTierPrice
+                {
+                    GymId = gym.Id,
+                    RoomId = room.Id,
+                    PriceTierId = tier.PriceTierId,
+                    Period = Fields.EnumOf<RatePeriod>(tier.Period),
+                    Mode = Fields.EnumOf<PricingMode>(tier.Mode),
+                    Amount = tier.Amount
+                });
+            }
         }
         await ops.Db.SaveChangesAsync(ct);
         var tiers = await ops.Db.PriceTiers.Where(t => t.GymId == gym.Id).ToDictionaryAsync(t => t.Id, ct);
         return Map(room, tiers);
+    }
+
+    public async Task DeleteAsync(Guid id, CancellationToken ct)
+    {
+        ops.RequireOwner();
+        var gym = await ops.RequireGymAsync(ct);
+        var room = await ops.Db.Rooms.Include(r => r.TierPrices).FirstOrDefaultAsync(r => r.Id == id && r.GymId == gym.Id, ct)
+            ?? throw new AppException("not_found", "Room not found.", 404);
+        var today = GymClock.Today(gym.TimeZoneId);
+        var booked = await ops.Db.RoomBookings.AnyAsync(b => b.RoomId == room.Id && b.Status != RoomBookingStatus.Cancelled && b.CheckOutDate > today, ct);
+        if (booked)
+            throw new AppException("room_busy", "Someone is staying. Delete this room after they check out.");
+        var history = await ops.Db.RoomBookings.AnyAsync(b => b.RoomId == room.Id, ct);
+        if (history)
+        {
+            room.IsActive = false;
+        }
+        else
+        {
+            ops.Db.RoomTierPrices.RemoveRange(room.TierPrices);
+            ops.Db.Rooms.Remove(room);
+        }
+        await ops.Db.SaveChangesAsync(ct);
     }
 
     public async Task<List<ScheduleRoomDto>> OccupancyAsync(DateOnly from, DateOnly to, CancellationToken ct)

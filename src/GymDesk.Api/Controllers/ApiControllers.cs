@@ -242,6 +242,14 @@ public class RoomsController(IRoomService rooms) : ControllerBase
     [HttpPut("{id:guid}")]
     public Task<RoomStaffDto> Update(Guid id, RoomWriteRequest request, CancellationToken ct) => rooms.SaveAsync(id, request, ct);
 
+    [Authorize(Roles = "Owner")]
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
+    {
+        await rooms.DeleteAsync(id, ct);
+        return NoContent();
+    }
+
     [HttpGet("occupancy")]
     public Task<List<ScheduleRoomDto>> Occupancy([FromQuery] DateOnly from, [FromQuery] DateOnly to, CancellationToken ct) =>
         rooms.OccupancyAsync(from, to, ct);

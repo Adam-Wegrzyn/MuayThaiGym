@@ -159,6 +159,8 @@ const dict: Record<string, Record<Lang, string>> = {
   showOnPage: { th: 'แสดงบนหน้าเว็บ', en: 'Show on the public page' },
   addPackage: { th: 'เพิ่มแพ็กเกจ', en: 'Add a package' },
   addRoom: { th: 'เพิ่มห้อง', en: 'Add a room' },
+  deleteRoom: { th: 'ลบห้อง', en: 'Delete room' },
+  deleteRoomAsk: { th: 'ลบห้องนี้?', en: 'Delete this room?' },
   perNight: { th: 'ต่อคืน', en: 'Per night' },
   perWeek: { th: 'ต่อสัปดาห์', en: 'Per week' },
   perMonth: { th: 'ต่อเดือน', en: 'Per month' },

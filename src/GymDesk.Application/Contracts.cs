@@ -510,7 +510,7 @@ public record RoomStaffDto(
 public record RoomWriteRequest(
     string Name,
     string? NameTh,
-    string Type,
+    string? Type,
     decimal PublicPricePerNight,
     decimal PublicPricePerWeek,
     decimal PublicPricePerMonth,
@@ -641,6 +641,7 @@ public interface IRoomService
 {
     Task<List<RoomStaffDto>> ListAsync(CancellationToken ct);
     Task<RoomStaffDto> SaveAsync(Guid? id, RoomWriteRequest request, CancellationToken ct);
+    Task DeleteAsync(Guid id, CancellationToken ct);
     Task<List<ScheduleRoomDto>> OccupancyAsync(DateOnly from, DateOnly to, CancellationToken ct);
     Task<CheckoutDto> BookAsync(RoomBookRequest request, CancellationToken ct);
     Task<CheckoutDto> BookPublicAsync(string slug, RoomBookRequest request, CancellationToken ct);

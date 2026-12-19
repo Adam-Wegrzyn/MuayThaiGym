@@ -983,6 +983,16 @@ export function deskHandle(path: string, method: string, rawBody: BodyInit | nul
     save(db);
     return { id: created.id, name: created.name, nameTh: created.nameTh, publicPricePerNight: created.night, publicPricePerWeek: created.week, publicPricePerMonth: created.month, isActive: true, occupied: false, photo: created.photo || '' };
   }
+  if (method === 'DELETE' && /\/api\/rooms\/[^/]+$/.test(url.pathname)) {
+    if (!who || who.role !== 'Owner') fail('forbidden');
+    const item = db.rooms.find((row) => row.id === parts[2]);
+    if (!item) fail('not_found');
+    if (roomTakenToday(db, item.id) || db.stays.some((stay) => stay.roomId === item.id && stay.status !== 'Cancelled' && stay.checkOut > new Date().toISOString().slice(0, 10))) fail('room_busy');
+    if (db.stays.some((stay) => stay.roomId === item.id)) item.isActive = false;
+    else db.rooms = db.rooms.filter((row) => row.id !== item.id);
+    save(db);
+    return null;
+  }
   if (method === 'PUT' && /\/api\/rooms\/[^/]+$/.test(url.pathname)) {
     if (!who || who.role !== 'Owner') fail('forbidden');
     const item = db.rooms.find((row) => row.id === parts[2]);

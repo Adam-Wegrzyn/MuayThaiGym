@@ -107,13 +107,14 @@ export class StudentPage {
   }
 }
 
-interface RoomEdit { id: string; name: string; nameTh: string; publicPricePerNight: number; publicPricePerWeek: number; publicPricePerMonth: number; isActive: boolean; occupied: boolean; photo: string; }
+interface RoomEdit { id: string; name: string; nameTh: string; type: string; sortOrder: number; publicPricePerNight: number; publicPricePerWeek: number; publicPricePerMonth: number; isActive: boolean; occupied: boolean; photo: string; }
 
 @Component({
   selector: 'app-rooms',
   imports: [FormsModule],
   template: `
     <h1>{{ i18n.t('rooms') }}</h1>
+    @if (error() && !errorRoom()) { <div class="banner">{{ error() }}</div> }
     @for (room of rooms(); track room.id) {
       <article class="card room">
         @if (room.photo) { <img class="card-photo" [src]="room.photo" [alt]="room.name" /> }
@@ -128,7 +129,9 @@ interface RoomEdit { id: string; name: string; nameTh: string; publicPricePerNig
         <label class="checkline"><input type="checkbox" [(ngModel)]="room.isActive" [disabled]="room.occupied && room.isActive" /> {{ i18n.t('showOnPage') }}</label>
         @if (room.occupied) { <p class="muted">{{ i18n.t('roomBusy') }}</p> }
         <button class="btn ink" type="button" (click)="save(room)">{{ i18n.t('save') }}</button>
+        <button class="btn ghost" type="button" (click)="remove(room)">{{ i18n.t('deleteRoom') }}</button>
         @if (savedId() === room.id) { <div class="banner ok">{{ i18n.t('saved') }}</div> }
+        @if (error() && errorRoom() === room.id) { <div class="banner">{{ error() }}</div> }
       </article>
     }
     <article class="card">
@@ -141,7 +144,6 @@ interface RoomEdit { id: string; name: string; nameTh: string; publicPricePerNig
       <button class="btn" type="button" (click)="add()">{{ i18n.t('addRoom') }}</button>
       @if (savedId() === 'new') { <div class="banner ok">{{ i18n.t('saved') }}</div> }
     </article>
-    @if (error()) { <div class="banner">{{ error() }}</div> }
     <p class="section-title">{{ i18n.t('occupied') }}</p>
     @for (stay of stays(); track stay.id) {
       <article class="card room"><h2>{{ stay.roomName }}</h2><p>{{ stay.guestName }} · {{ i18n.dmy(stay.checkIn) }} – {{ i18n.dmy(stay.checkOut) }}</p></article>
@@ -155,6 +157,7 @@ export class RoomsPage {
   readonly stays = signal<{ id: string; roomName: string; guestName: string; checkIn: string; checkOut: string }[]>([]);
   readonly savedId = signal('');
   readonly error = signal('');
+  readonly errorRoom = signal('');
   draft = { name: '', nameTh: '', night: 0, week: 0, month: 0 };
   constructor() { void this.load(); }
   async photo(room: RoomEdit, event: Event): Promise<void> {
@@ -172,7 +175,7 @@ export class RoomsPage {
     this.error.set('');
     try {
       await this.api.put(`/api/rooms/${room.id}`, {
-        name: room.name, nameTh: room.nameTh, isActive: room.isActive,
+        name: room.name, nameTh: room.nameTh, type: room.type || 'Private', isActive: room.isActive, sortOrder: room.sortOrder || 0,
         publicPricePerNight: Number(room.publicPricePerNight), publicPricePerWeek: Number(room.publicPricePerWeek), publicPricePerMonth: Number(room.publicPricePerMonth),
         photo: room.photo || '',
       });
@@ -183,11 +186,24 @@ export class RoomsPage {
   async add(): Promise<void> {
     this.error.set('');
     try {
-      await this.api.post('/api/rooms', { name: this.draft.name, nameTh: this.draft.nameTh, publicPricePerNight: Number(this.draft.night), publicPricePerWeek: Number(this.draft.week), publicPricePerMonth: Number(this.draft.month) });
+      await this.api.post('/api/rooms', { name: this.draft.name, nameTh: this.draft.nameTh, type: 'Private', isActive: true, sortOrder: 0, publicPricePerNight: Number(this.draft.night), publicPricePerWeek: Number(this.draft.week), publicPricePerMonth: Number(this.draft.month) });
       this.draft = { name: '', nameTh: '', night: 0, week: 0, month: 0 };
       this.savedId.set('new');
       await this.load();
     } catch (err) { this.error.set(this.i18n.error(err)); }
+  }
+  async remove(room: RoomEdit): Promise<void> {
+    if (!confirm(this.i18n.t('deleteRoomAsk'))) return;
+    this.error.set('');
+    this.errorRoom.set('');
+    this.savedId.set('');
+    try {
+      await this.api.delete(`/api/rooms/${room.id}`);
+      await this.load();
+    } catch (err) {
+      this.errorRoom.set(room.id);
+      this.error.set(this.i18n.error(err));
+    }
   }
   private async load(): Promise<void> {
     const start = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date());

@@ -72,6 +72,21 @@ public class RoomOverlapTests
     }
 
     [Fact]
+    public void A_dorm_with_five_beds_stays_open_after_one_booking()
+    {
+        var existing = new[] { Stay(20, 24) };
+        Assert.True(BookingRules.RoomIsFree(existing, new DateOnly(2026, 11, 21), new DateOnly(2026, 11, 23), 5));
+        Assert.Equal(4, BookingRules.BedsLeft(existing, new DateOnly(2026, 11, 21), new DateOnly(2026, 11, 23), 5));
+    }
+
+    [Fact]
+    public void A_dorm_is_full_when_every_bed_is_taken()
+    {
+        var existing = Enumerable.Range(0, 5).Select(_ => Stay(20, 24)).ToArray();
+        Assert.False(BookingRules.RoomIsFree(existing, new DateOnly(2026, 11, 21), new DateOnly(2026, 11, 23), 5));
+    }
+
+    [Fact]
     public void Check_out_must_be_after_check_in()
     {
         var ex = Assert.Throws<GymDesk.Domain.Common.AppException>(() =>

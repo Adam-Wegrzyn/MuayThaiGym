@@ -108,7 +108,7 @@ interface Today {
       @for (room of day.rooms; track room.roomId) {
         <article class="card room">
           <h2>{{ i18n.lang() === 'th' && room.nameTh ? room.nameTh : room.name }}</h2>
-          <p>{{ room.state === 'occupied' ? (room.guestName + ' · ' + i18n.t('until') + ' ' + i18n.dmy(room.until)) : i18n.t('free') }}</p>
+          <p>{{ room.state === 'occupied' ? (room.guestName + ' · ' + i18n.t('until') + ' ' + i18n.dmy(room.until)) : i18n.t('available') }}</p>
         </article>
       }
     } @else {

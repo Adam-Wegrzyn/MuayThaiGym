@@ -238,6 +238,7 @@ public sealed class RoomService(GymOps ops) : IRoomService
             room.SortOrder = request.SortOrder > 0 ? request.SortOrder : (await ops.Db.Rooms.Where(r => r.GymId == gym.Id).MaxAsync(r => (int?)r.SortOrder, ct) ?? 0) + 1;
         else if (request.SortOrder > 0)
             room.SortOrder = request.SortOrder;
+        room.Capacity = request.Capacity < 1 ? 1 : request.Capacity;
         if (request.TierPrices is not null)
         {
             ops.Db.RoomTierPrices.RemoveRange(room.TierPrices);
@@ -377,6 +378,7 @@ public sealed class RoomService(GymOps ops) : IRoomService
         room.PublicPricePerMonth,
         room.IsActive,
         room.SortOrder,
+        room.Capacity < 1 ? 1 : room.Capacity,
         room.TierPrices.Select(row =>
         {
             tiers.TryGetValue(row.PriceTierId, out var tier);

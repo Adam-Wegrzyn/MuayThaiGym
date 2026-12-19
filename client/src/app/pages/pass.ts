@@ -35,7 +35,7 @@ interface Pass { studentName: string; phone: string; packages: PassItem[]; upcom
           @if (item.paymentId && item.paymentStatus !== 'Paid') { <p class="muted">{{ i18n.t('unpaid') }} {{ i18n.baht(item.price) }}</p> }
         </article>
       }
-      @if (!card.packages.length) { <p class="empty">{{ i18n.t('empty') }}</p> }
+      @if (!card.packages.length && !card.rooms.length && !card.upcoming.length) { <p class="empty">{{ i18n.t('empty') }}</p> }
       <p class="section-title">{{ i18n.t('comingUp') }}</p>
       @for (item of card.upcoming; track item.bookingId) {
         <article class="card" [class.private]="item.titleTh === 'ส่วนตัว' || item.title === 'Private' || item.title === 'ส่วนตัว'">

@@ -221,8 +221,9 @@ public sealed class PublicService(GymOps ops, ScheduleService schedule) : IPubli
         return rooms.Select(room =>
         {
             var spans = stays.Where(stay => stay.RoomId == room.Id).Select(stay => new RoomSpan(stay.CheckInDate, stay.CheckOutDate, stay.Status));
-            var free = checkOut > checkIn && BookingRules.RoomIsFree(spans, checkIn.Value, checkOut.Value);
-            return PublicCatalog.Room(room, free);
+            var free = checkOut > checkIn && BookingRules.RoomIsFree(spans, checkIn.Value, checkOut.Value, room.Capacity);
+            var left = checkOut > checkIn ? BookingRules.BedsLeft(spans, checkIn.Value, checkOut.Value, room.Capacity) : 0;
+            return PublicCatalog.Room(room, free, left);
         }).ToList();
     }
 

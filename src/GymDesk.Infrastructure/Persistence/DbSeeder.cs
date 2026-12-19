@@ -285,7 +285,8 @@ public static class DbSeeder
         var room = new Room
         {
             GymId = gym.Id, Name = name, NameTh = nameTh, Type = type, SortOrder = sort,
-            PublicPricePerNight = night, PublicPricePerWeek = week, PublicPricePerMonth = month
+            PublicPricePerNight = night, PublicPricePerWeek = week, PublicPricePerMonth = month,
+            Capacity = type == RoomType.Dorm ? 5 : 1
         };
         room.TierPrices.Add(new RoomTierPrice { GymId = gym.Id, RoomId = room.Id, PriceTierId = local.Id, Period = RatePeriod.Night, Mode = PricingMode.FixedPrice, Amount = localNight });
         room.TierPrices.Add(new RoomTierPrice { GymId = gym.Id, RoomId = room.Id, PriceTierId = local.Id, Period = RatePeriod.Week, Mode = PricingMode.FixedPrice, Amount = localWeek });

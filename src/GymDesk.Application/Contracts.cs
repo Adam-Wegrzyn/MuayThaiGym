@@ -505,6 +505,7 @@ public record RoomStaffDto(
     decimal PublicPricePerMonth,
     bool IsActive,
     int SortOrder,
+    int Capacity,
     List<RoomTierDto> TierPrices);
 
 public record RoomWriteRequest(
@@ -516,7 +517,8 @@ public record RoomWriteRequest(
     decimal PublicPricePerMonth,
     bool IsActive,
     int SortOrder,
-    List<RoomTierWrite>? TierPrices);
+    List<RoomTierWrite>? TierPrices,
+    int Capacity = 1);
 
 public record RoomTierWrite(Guid PriceTierId, string Period, string Mode, decimal Amount);
 

@@ -20,12 +20,33 @@ public static class BookingRules
     public static bool Overlaps(DateOnly start, DateOnly end, DateOnly otherStart, DateOnly otherEnd) =>
         start < otherEnd && otherStart < end;
 
-    public static bool RoomIsFree(IEnumerable<RoomSpan> existing, DateOnly start, DateOnly end)
+    public static bool RoomIsFree(IEnumerable<RoomSpan> existing, DateOnly start, DateOnly end, int capacity = 1)
     {
         if (end <= start)
             throw new AppException("invalid_dates", "Check-out must be after check-in.");
 
-        return existing.Where(span => BlocksRoom(span.Status)).All(span => !Overlaps(start, end, span.CheckIn, span.CheckOut));
+        var beds = capacity < 1 ? 1 : capacity;
+        var blocking = existing.Where(span => BlocksRoom(span.Status)).ToList();
+        for (var day = start; day < end; day = day.AddDays(1))
+        {
+            var taken = blocking.Count(span => span.CheckIn <= day && span.CheckOut > day);
+            if (taken >= beds)
+                return false;
+        }
+        return true;
+    }
+
+    public static int BedsLeft(IEnumerable<RoomSpan> existing, DateOnly start, DateOnly end, int capacity)
+    {
+        var beds = capacity < 1 ? 1 : capacity;
+        var blocking = existing.Where(span => BlocksRoom(span.Status)).ToList();
+        var left = beds;
+        for (var day = start; day < end; day = day.AddDays(1))
+        {
+            var taken = blocking.Count(span => span.CheckIn <= day && span.CheckOut > day);
+            left = Math.Min(left, Math.Max(0, beds - taken));
+        }
+        return left;
     }
 
     public static bool IsSessionBased(PackageKind kind) =>

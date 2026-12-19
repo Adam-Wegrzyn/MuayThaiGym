@@ -19,7 +19,7 @@ public static class PublicCatalog
         package.DtvEligible,
         package.SessionsPerWeek);
 
-    public static PublicRoomDto Room(Room room, bool? free) => new(
+    public static PublicRoomDto Room(Room room, bool? free, int? bedsLeft = null) => new(
         room.Id,
         room.Name,
         room.NameTh,
@@ -27,7 +27,9 @@ public static class PublicCatalog
         room.PublicPricePerNight,
         room.PublicPricePerWeek,
         room.PublicPricePerMonth,
-        free);
+        free,
+        room.Capacity < 1 ? 1 : room.Capacity,
+        bedsLeft);
 }
 
 public record PublicPackageDto(
@@ -52,4 +54,6 @@ public record PublicRoomDto(
     decimal PricePerNight,
     decimal PricePerWeek,
     decimal PricePerMonth,
-    bool? Free);
+    bool? Free,
+    int Capacity,
+    int? BedsLeft);

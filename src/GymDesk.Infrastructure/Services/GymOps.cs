@@ -179,7 +179,7 @@ public sealed class GymOps(GymDeskDbContext db, ICurrentUser current, Billing bi
     {
         var rows = await Db.RoomBookings.Where(r => r.RoomId == room.Id && r.Status != RoomBookingStatus.Cancelled).ToListAsync(ct);
         var spans = rows.Select(r => new RoomSpan(r.CheckInDate, r.CheckOutDate, r.Status));
-        if (!BookingRules.RoomIsFree(spans, checkIn, checkOut))
+        if (!BookingRules.RoomIsFree(spans, checkIn, checkOut, room.Capacity))
             throw new AppException("room_taken", "That room is already booked for those dates.");
 
         var stay = new RoomBooking

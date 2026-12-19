@@ -11,7 +11,7 @@ import { Qr } from '../ui/qr';
 
 interface ClassRow { id: string; name: string; nameTh: string; date: string; startTime: string; endTime: string; spotsLeft: number; trainerName: string; status: string; }
 interface Pack { id: string; name: string; nameTh: string; description: string; descriptionTh: string; publicPrice: number; includesAccommodation: boolean; durationDays: number | null; sessionCount: number | null; dtvEligible?: boolean; sessionsPerWeek?: number | null; }
-interface Room { id: string; name: string; nameTh: string; type: string; pricePerNight: number; pricePerWeek: number; pricePerMonth: number; free: boolean | null; photo?: string; }
+interface Room { id: string; name: string; nameTh: string; type: string; pricePerNight: number; pricePerWeek: number; pricePerMonth: number; free: boolean | null; capacity?: number; bedsLeft?: number | null; photo?: string; }
 interface Slot { id: string; trainerName: string; date: string; startTime: string; endTime: string; }
 interface Home { gym: { name: string; address: string; mapsUrl?: string; phone: string; lineId: string }; upcoming: ClassRow[]; packages: Pack[]; rooms: Room[]; slots: Slot[]; }
 interface Checkout { passToken: string; amountDue: number; promptPayPayload: string | null; }
@@ -129,7 +129,7 @@ interface Checkout { passToken: string; amountDue: number; promptPayPayload: str
                   }
                   <h2>{{ i18n.lang() === 'th' && room.nameTh ? room.nameTh : room.name }}</h2>
                   <p>{{ i18n.baht(room.pricePerNight) }} · {{ i18n.baht(room.pricePerWeek) }} · {{ i18n.baht(room.pricePerMonth) }}</p>
-                  <p>{{ room.free === false ? i18n.t('occupied') : i18n.t('free') }}</p>
+                  <p>{{ roomLabel(room) }}</p>
                   <button class="btn gold" type="button" (click)="beginRoom(room)">{{ i18n.t('trainStay') }}</button>
                 </article>
               }
@@ -389,6 +389,11 @@ export class PublicPage implements OnDestroy {
   classesOn(): ClassRow[] { return (this.home()?.upcoming ?? []).filter((row) => row.date === this.selected() && row.status === 'Scheduled'); }
   slotsOn(): Slot[] { return (this.home()?.slots ?? []).filter((row) => row.date === this.selected()); }
   freeRooms(): Room[] { return (this.home()?.rooms ?? []).filter((room) => room.free !== false); }
+  roomLabel(room: Room): string {
+    if (room.free === false) return this.i18n.t('occupied');
+    if ((room.capacity ?? 1) > 1 && room.bedsLeft != null) return `${room.bedsLeft} ${this.i18n.t('bedsLeft')}`;
+    return this.i18n.t('available');
+  }
   links(): { id: string; label: string }[] {
     const names: Record<string, { id: string; th: string; en: string }> = {
       packages: { id: 'packages', th: 'แพ็กเกจ', en: 'Training' },

@@ -129,6 +129,8 @@ public class Room : Entity
     public decimal PublicPricePerMonth { get; set; }
     public bool IsActive { get; set; } = true;
     public int SortOrder { get; set; }
+    /// <summary>How many people can stay on the same nights. A private room is 1. A dorm is the bed count.</summary>
+    public int Capacity { get; set; } = 1;
     public List<RoomTierPrice> TierPrices { get; set; } = [];
 }
 

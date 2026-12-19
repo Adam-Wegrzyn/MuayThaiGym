@@ -107,7 +107,7 @@ export class StudentPage {
   }
 }
 
-interface RoomEdit { id: string; name: string; nameTh: string; type: string; sortOrder: number; publicPricePerNight: number; publicPricePerWeek: number; publicPricePerMonth: number; isActive: boolean; occupied: boolean; photo: string; }
+interface RoomEdit { id: string; name: string; nameTh: string; type: string; sortOrder: number; capacity: number; publicPricePerNight: number; publicPricePerWeek: number; publicPricePerMonth: number; isActive: boolean; occupied: boolean; photo: string; }
 
 @Component({
   selector: 'app-rooms',
@@ -126,6 +126,7 @@ interface RoomEdit { id: string; name: string; nameTh: string; type: string; sor
         <label class="field">{{ i18n.t('perNight') }} <input type="number" [(ngModel)]="room.publicPricePerNight" /></label>
         <label class="field">{{ i18n.t('perWeek') }} <input type="number" [(ngModel)]="room.publicPricePerWeek" /></label>
         <label class="field">{{ i18n.t('perMonth') }} <input type="number" [(ngModel)]="room.publicPricePerMonth" /></label>
+        <label class="field">{{ i18n.t('beds') }} <input type="number" min="1" [(ngModel)]="room.capacity" /></label>
         <label class="checkline"><input type="checkbox" [(ngModel)]="room.isActive" [disabled]="room.occupied && room.isActive" /> {{ i18n.t('showOnPage') }}</label>
         @if (room.occupied) { <p class="muted">{{ i18n.t('roomBusy') }}</p> }
         <button class="btn ink" type="button" (click)="save(room)">{{ i18n.t('save') }}</button>
@@ -141,6 +142,7 @@ interface RoomEdit { id: string; name: string; nameTh: string; type: string; sor
       <label class="field">{{ i18n.t('perNight') }} <input type="number" [(ngModel)]="draft.night" /></label>
       <label class="field">{{ i18n.t('perWeek') }} <input type="number" [(ngModel)]="draft.week" /></label>
       <label class="field">{{ i18n.t('perMonth') }} <input type="number" [(ngModel)]="draft.month" /></label>
+      <label class="field">{{ i18n.t('beds') }} <input type="number" min="1" [(ngModel)]="draft.beds" /></label>
       <button class="btn" type="button" (click)="add()">{{ i18n.t('addRoom') }}</button>
       @if (savedId() === 'new') { <div class="banner ok">{{ i18n.t('saved') }}</div> }
     </article>
@@ -158,7 +160,7 @@ export class RoomsPage {
   readonly savedId = signal('');
   readonly error = signal('');
   readonly errorRoom = signal('');
-  draft = { name: '', nameTh: '', night: 0, week: 0, month: 0 };
+  draft = { name: '', nameTh: '', night: 0, week: 0, month: 0, beds: 1 };
   constructor() { void this.load(); }
   async photo(room: RoomEdit, event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
@@ -175,7 +177,7 @@ export class RoomsPage {
     this.error.set('');
     try {
       await this.api.put(`/api/rooms/${room.id}`, {
-        name: room.name, nameTh: room.nameTh, type: room.type || 'Private', isActive: room.isActive, sortOrder: room.sortOrder || 0,
+        name: room.name, nameTh: room.nameTh, type: room.type || 'Private', isActive: room.isActive, sortOrder: room.sortOrder || 0, capacity: Number(room.capacity) || 1,
         publicPricePerNight: Number(room.publicPricePerNight), publicPricePerWeek: Number(room.publicPricePerWeek), publicPricePerMonth: Number(room.publicPricePerMonth),
         photo: room.photo || '',
       });
@@ -186,8 +188,8 @@ export class RoomsPage {
   async add(): Promise<void> {
     this.error.set('');
     try {
-      await this.api.post('/api/rooms', { name: this.draft.name, nameTh: this.draft.nameTh, type: 'Private', isActive: true, sortOrder: 0, publicPricePerNight: Number(this.draft.night), publicPricePerWeek: Number(this.draft.week), publicPricePerMonth: Number(this.draft.month) });
-      this.draft = { name: '', nameTh: '', night: 0, week: 0, month: 0 };
+      await this.api.post('/api/rooms', { name: this.draft.name, nameTh: this.draft.nameTh, type: Number(this.draft.beds) > 1 ? 'Dorm' : 'Private', isActive: true, sortOrder: 0, capacity: Number(this.draft.beds) || 1, publicPricePerNight: Number(this.draft.night), publicPricePerWeek: Number(this.draft.week), publicPricePerMonth: Number(this.draft.month) });
+      this.draft = { name: '', nameTh: '', night: 0, week: 0, month: 0, beds: 1 };
       this.savedId.set('new');
       await this.load();
     } catch (err) { this.error.set(this.i18n.error(err)); }

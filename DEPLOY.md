@@ -79,13 +79,13 @@ az webapp config appsettings set -g $RG -n $APP --settings \
   Jwt__Audience=GymDesk \
   Database__Seed=false \
   SeedOwner__Email="adamwegrzyn.it@gmail.com" \
-  SeedOwner__Password="change-this-once"
+  SeedOwner__Password="ChangeThis1"
 
 az webapp config connection-string set -g $RG -n $APP --connection-string-type SQLAzure \
   --settings prodConnection="Server=tcp:${SQL_SERVER}.database.windows.net,1433;Initial Catalog=${SQL_DB};User ID=${SQL_USER};Password=${SQL_PASS};Encrypt=True;TrustServerCertificate=False;Connection Timeout=90;"
 ```
 
-`SeedOwner__Email` and `SeedOwner__Password` run only while the database has no gym. The first start creates Kontong Muay Thai, the packages, the four rooms, and that one owner. It does not create demo students. After you have logged in, delete those two settings:
+The owner password needs at least 6 characters and one digit. `SeedOwner__Email` and `SeedOwner__Password` create that owner if the gym has no owner yet. The first start also creates Kontong Muay Thai, the packages, and the four rooms. It does not create demo students. After you have logged in, delete those two settings:
 
 ```bash
 az webapp config appsettings delete -g rg-muaythaigym -n muaythaigym-app --setting-names SeedOwner__Email SeedOwner__Password

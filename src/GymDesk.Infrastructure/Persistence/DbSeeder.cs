@@ -189,7 +189,10 @@ public static class DbSeeder
     {
         var db = services.GetRequiredService<GymDeskDbContext>();
         if (await db.Gyms.AnyAsync(ct))
+        {
+            await EnsureOwnerAsync(services, config, ct);
             return;
+        }
         var email = config["SeedOwner:Email"];
         var password = config["SeedOwner:Password"];
         if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
@@ -237,7 +240,32 @@ public static class DbSeeder
         Room(db, gym, local, "Fan Room", "ห้องพัดลม", RoomType.Shared, 400, 2500, 7000, 300, 1800, 5000, 3);
         Room(db, gym, local, "Dorm Bed", "เตียงหอพัก", RoomType.Dorm, 250, 1500, 4000, 200, 1200, 3000, 4);
         await db.SaveChangesAsync(ct);
-        await User(services.GetRequiredService<UserManager<AppUser>>(), email.Trim(), "Owner", gym.Id, Roles.Owner, null, null, password);
+        await EnsureOwnerAsync(services, config, ct);
+    }
+
+    private static async Task EnsureOwnerAsync(IServiceProvider services, IConfiguration config, CancellationToken ct)
+    {
+        var users = services.GetRequiredService<UserManager<AppUser>>();
+        if ((await users.GetUsersInRoleAsync(Roles.Owner)).Count > 0)
+            return;
+        var email = config["SeedOwner:Email"]?.Trim();
+        var password = config["SeedOwner:Password"];
+        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
+            return;
+        if (await users.FindByEmailAsync(email) is not null)
+            return;
+        var db = services.GetRequiredService<GymDeskDbContext>();
+        var gym = await db.Gyms.OrderBy(g => g.Name).FirstOrDefaultAsync(ct);
+        if (gym is null)
+            return;
+        try
+        {
+            await User(users, email, "Owner", gym.Id, Roles.Owner, null, null, password);
+        }
+        catch (InvalidOperationException)
+        {
+            // The password did not meet the sign-in rules. Leave the site up so the setting can be corrected.
+        }
     }
 
     private static Package Pack(GymDeskDbContext db, Gym gym, PriceTier local, string name, string nameTh, PackageKind kind, int? sessions, int? days, bool room, decimal price, decimal localPrice, int sort)

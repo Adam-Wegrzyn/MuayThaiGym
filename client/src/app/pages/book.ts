@@ -22,19 +22,18 @@ interface Upcoming { date: string; startTime: string; title: string; }
       }
     </div>
     @for (row of classesOn(); track row.id) {
-      <article class="card">
-        <div class="time">{{ row.startTime }}</div>
-        <h2>{{ i18n.lang() === 'th' ? row.nameTh : row.name }}</h2>
-        <p>{{ row.trainerName }} · {{ i18n.t('spots') }} {{ row.spotsLeft }}</p>
-        <button class="btn" type="button" [disabled]="row.spotsLeft === 0 || busy() || taken(row)" (click)="bookClass(row)">{{ taken(row) ? i18n.t('booked') : i18n.t('book') }}</button>
-      </article>
+      <button class="slot" type="button" [disabled]="row.spotsLeft === 0 || busy() || taken(row)" (click)="bookClass(row)">
+        <b>{{ row.startTime }}</b>
+        <span>{{ i18n.lang() === 'th' ? row.nameTh : row.name }}<small>{{ row.trainerName }} · {{ i18n.t('spots') }} {{ row.spotsLeft }}</small></span>
+        <em>{{ taken(row) ? i18n.t('booked') : i18n.t('book') }}</em>
+      </button>
     }
     @for (slot of slotsOn(); track slot.id) {
-      <article class="card private">
-        <div class="time">{{ slot.startTime }}</div>
-        <h2>{{ slot.trainerName }}</h2>
-        <button class="btn gold" type="button" [disabled]="busy()" (click)="bookPrivate(slot)">{{ i18n.t('request') }}</button>
-      </article>
+      <button class="slot private" type="button" [disabled]="busy()" (click)="bookPrivate(slot)">
+        <b>{{ slot.startTime }}</b>
+        <span>{{ i18n.t('privates') }}<small>{{ slot.trainerName }}</small></span>
+        <em>{{ i18n.t('request') }}</em>
+      </button>
     }
   `,
 })

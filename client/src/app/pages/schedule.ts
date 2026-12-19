@@ -28,10 +28,9 @@ interface Schedule { classes: ClassRow[]; privates: PrivateRow[]; rooms: RoomRow
     @for (day of visibleDays(); track day) {
       @if (mode() === 'week') { <p class="section-title">{{ i18n.weekday(day) }} {{ i18n.dmy(day) }}</p> }
       @for (row of slots(day); track row.id) {
-        <article class="card" [class.private]="row.kind === 'private'">
-          <div class="time">{{ row.time }}</div>
-          <h2>{{ row.title }}</h2>
-          <p>{{ row.detail }}</p>
+        <article class="slot" [class.private]="row.kind === 'private'">
+          <b>{{ row.time }}</b>
+          <span>{{ row.title }}<small>{{ row.detail }}</small></span>
         </article>
       }
     }

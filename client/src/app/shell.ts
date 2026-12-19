@@ -16,13 +16,15 @@ import { I18n } from './core/i18n';
           <button class="lang" type="button" (click)="i18n.toggle()">{{ i18n.lang() === 'th' ? 'EN' : 'TH' }}</button>
         </div>
         @if (isDemo && auth.token() === 'demo-view') {
-          <div class="banner">Demo – data stays on this phone</div>
-          <div class="row-btns">
-            <button class="btn ghost" type="button" (click)="demo('owner')">{{ i18n.t('tryOwner') }}</button>
-            <button class="btn ghost" type="button" (click)="demo('trainer')">{{ i18n.t('tryTrainer') }}</button>
-            <button class="btn ghost" type="button" (click)="demo('student')">{{ i18n.t('tryStudent') }}</button>
+          <div class="demo-switch">
+            <p class="kicker">Demo – data stays on this phone</p>
+            <div class="demo-roles">
+              <button class="chip" type="button" (click)="demo('owner')">{{ i18n.t('tryOwner') }}</button>
+              <button class="chip" type="button" (click)="demo('trainer')">{{ i18n.t('tryTrainer') }}</button>
+              <button class="chip" type="button" (click)="demo('student')">{{ i18n.t('tryStudent') }}</button>
+              <button class="chip" type="button" (click)="reset()">{{ i18n.t('resetDemo') }}</button>
+            </div>
           </div>
-          <button class="btn ghost" type="button" (click)="reset()">{{ i18n.t('resetDemo') }}</button>
         }
         <router-outlet />
       </div>

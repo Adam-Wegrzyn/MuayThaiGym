@@ -16,7 +16,7 @@ interface Pass { studentName: string; phone: string; packages: PassItem[]; upcom
   imports: [RouterLink, Qr],
   host: { '[class.solo]': 'solo' },
   styles: `
-    :host.solo { display: block; width: min(480px, 100%); margin: 0 auto; min-height: 100dvh; background: #f6f0e6; padding: 16px 16px 32px; }
+    :host.solo { display: block; width: min(480px, 100%); margin: 0 auto; min-height: 100dvh; background: #12100e; padding: 16px 16px 32px; }
   `,
   template: `
     @if (solo) { <p class="kicker"><a routerLink="/g/muay-thai-gym">{{ i18n.t('camp') }}</a></p> }

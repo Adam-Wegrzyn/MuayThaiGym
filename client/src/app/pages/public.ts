@@ -43,12 +43,14 @@ interface Checkout { passToken: string; amountDue: number; promptPayPayload: str
         }
       </header>
       @if (error() && !page()) { <div class="banner">{{ error() }}</div> }
-      @if (isDemo && api.desk()) {
-        <section class="card">
+      @if (isDemo && api.desk() && !hasHero()) {
+        <section class="demo-switch">
           <p class="kicker">Demo</p>
-          <button class="btn ink" type="button" (click)="demo('owner')">{{ i18n.t('tryOwner') }}</button>
-          <button class="btn gold" type="button" (click)="demo('trainer')">{{ i18n.t('tryTrainer') }}</button>
-          <button class="btn" type="button" (click)="demo('student')">{{ i18n.t('tryStudent') }}</button>
+          <div class="demo-roles">
+            <button class="chip" type="button" (click)="demo('owner')">{{ i18n.t('tryOwner') }}</button>
+            <button class="chip" type="button" (click)="demo('trainer')">{{ i18n.t('tryTrainer') }}</button>
+            <button class="chip" type="button" (click)="demo('student')">{{ i18n.t('tryStudent') }}</button>
+          </div>
         </section>
       }
       @for (section of page()?.sections ?? []; track section.id) {
@@ -58,17 +60,29 @@ interface Checkout { passToken: string; amountDue: number; promptPayPayload: str
               @if (heroShot(section); as shot) {
                 <img [src]="shot.url" [alt]="shot.altText" [style.object-position]="focus(shot)" />
               }
-              <h1>{{ text(section, 'title') }}</h1>
-              <p>{{ text(section, 'body') }}</p>
-              <div class="pills">
-                @for (chip of chips(section); track chip) { <span class="pill">{{ chip }}</span> }
+              <div class="hero-copy">
+                <h1>{{ text(section, 'title') }}</h1>
+                <p>{{ text(section, 'body') }}</p>
+                <div class="pills">
+                  @for (chip of chips(section); track chip) { <span class="pill">{{ chip }}</span> }
+                </div>
+                <div class="row-btns">
+                  <button class="btn" type="button" (click)="go('schedule')">{{ i18n.t('bookTraining') }}</button>
+                  <button class="btn gold" type="button" (click)="go('rooms')">{{ i18n.t('trainStay') }}</button>
+                </div>
+                @if (refund()) { <p class="muted">{{ refund() }}</p> }
               </div>
-              <div class="row-btns">
-                <button class="btn" type="button" (click)="go('schedule')">{{ i18n.t('bookTraining') }}</button>
-                <button class="btn gold" type="button" (click)="go('rooms')">{{ i18n.t('trainStay') }}</button>
-              </div>
-              @if (refund()) { <p class="muted">{{ refund() }}</p> }
             </section>
+            @if (isDemo && api.desk()) {
+              <section class="demo-switch">
+                <p class="kicker">Demo</p>
+                <div class="demo-roles">
+                  <button class="chip" type="button" (click)="demo('owner')">{{ i18n.t('tryOwner') }}</button>
+                  <button class="chip" type="button" (click)="demo('trainer')">{{ i18n.t('tryTrainer') }}</button>
+                  <button class="chip" type="button" (click)="demo('student')">{{ i18n.t('tryStudent') }}</button>
+                </div>
+              </section>
+            }
           }
           @case ('split') {
             <section class="split" [class.flip]="side(section) === 'left'" id="about">
@@ -145,20 +159,18 @@ interface Checkout { passToken: string; amountDue: number; promptPayPayload: str
                 }
               </div>
               @for (row of classesOn(); track row.id) {
-                <article class="card">
-                  <div class="time">{{ row.startTime }}</div>
-                  <h2>{{ i18n.lang() === 'th' ? row.nameTh : row.name }}</h2>
-                  <p>{{ row.trainerName }} · {{ i18n.t('spots') }} {{ row.spotsLeft }}</p>
-                  <button class="btn" type="button" [disabled]="row.spotsLeft === 0" (click)="beginClass(row)">{{ row.spotsLeft === 0 ? i18n.t('full') : i18n.t('bookTraining') }}</button>
-                </article>
+                <button class="slot" type="button" [disabled]="row.spotsLeft === 0" (click)="beginClass(row)">
+                  <b>{{ row.startTime }}</b>
+                  <span>{{ i18n.lang() === 'th' ? row.nameTh : row.name }}<small>{{ row.trainerName }} · {{ i18n.t('spots') }} {{ row.spotsLeft }}</small></span>
+                  <em>{{ row.spotsLeft === 0 ? i18n.t('full') : i18n.t('book') }}</em>
+                </button>
               }
               @for (slot of slotsOn(); track slot.id) {
-                <article class="card private">
-                  <div class="time">{{ slot.startTime }}</div>
-                  <h2>{{ i18n.t('privates') }}</h2>
-                  <p>{{ slot.trainerName }}</p>
-                  <button class="btn gold" type="button" (click)="beginPrivate(slot)">{{ i18n.t('request') }}</button>
-                </article>
+                <button class="slot private" type="button" (click)="beginPrivate(slot)">
+                  <b>{{ slot.startTime }}</b>
+                  <span>{{ i18n.t('privates') }}<small>{{ slot.trainerName }}</small></span>
+                  <em>{{ i18n.t('request') }}</em>
+                </button>
               }
             </section>
           }
@@ -194,10 +206,12 @@ interface Checkout { passToken: string; amountDue: number; promptPayPayload: str
             </section>
           }
           @case ('banner') {
-            <section class="hero-block">
+            <section class="hero-block banner-shot">
               @if (photos(section)[0]; as shot) { <img [src]="shot.url" [alt]="shot.altText" [style.object-position]="focus(shot)" /> }
-              <h2>{{ text(section, 'title') }}</h2>
-              <button class="btn" type="button" (click)="go(action(section))">{{ i18n.t('bookTraining') }}</button>
+              <div class="hero-copy">
+                <h2>{{ text(section, 'title') }}</h2>
+                <button class="btn" type="button" (click)="go(action(section))">{{ i18n.t('bookTraining') }}</button>
+              </div>
             </section>
           }
           @case ('contact') {
@@ -228,19 +242,25 @@ interface Checkout { passToken: string; amountDue: number; promptPayPayload: str
         </p>
       }
     </div>
-    <div class="bookbar">
-      <button type="button" (click)="go('schedule')">{{ i18n.t('bookTraining') }}</button>
-      <button type="button" (click)="go('rooms')">{{ i18n.t('trainStay') }}</button>
-    </div>
+    @if (showBookbar() && !sheet() && !light()) {
+      <div class="bookbar">
+        <button type="button" (click)="go('schedule')">{{ i18n.t('bookTraining') }}</button>
+        <button type="button" (click)="go('rooms')">{{ i18n.t('trainStay') }}</button>
+      </div>
+    }
     </div>
 
     @if (light(); as shot) {
-      <div class="sheet-back" (click)="light.set(null)"><img class="full" [src]="shot.url" [alt]="shot.altText" /></div>
+      <div class="sheet-back lightbox" (click)="light.set(null)">
+        <button class="text-btn lightbox-close" type="button" (click)="light.set(null)">{{ i18n.t('close') }}</button>
+        <img class="full" [src]="shot.url" [alt]="shot.altText" (click)="$event.stopPropagation()" />
+      </div>
     }
     @if (sheet()) {
       <div class="sheet-back" (click)="close()">
         <div class="sheet" (click)="$event.stopPropagation()">
           <div class="handle"></div>
+          <button class="text-btn sheet-close" type="button" (click)="close()">{{ i18n.t('close') }}</button>
           @if (done(); as result) {
             <h2>{{ i18n.t('booked') }}</h2>
             @if (result.amountDue > 0) {
@@ -304,6 +324,7 @@ export class PublicPage implements OnDestroy {
   readonly savedPass = signal(sessionStorage.getItem('camp-pass'));
   readonly light = signal<PageImage | null>(null);
   readonly menu = signal(false);
+  readonly showBookbar = signal(false);
   readonly heroIndex = signal(0);
   readonly pack = signal<Pack | null>(null);
   readonly room = signal<Room | null>(null);
@@ -327,9 +348,23 @@ export class PublicPage implements OnDestroy {
     if (src) sessionStorage.setItem('camp-src', src);
     void this.load();
     this.timer = window.setInterval(() => this.heroIndex.update((n) => n + 1), 5000);
+    window.addEventListener('scroll', this.onScroll, { passive: true });
   }
 
-  ngOnDestroy(): void { clearInterval(this.timer); }
+  ngOnDestroy(): void {
+    clearInterval(this.timer);
+    window.removeEventListener('scroll', this.onScroll);
+  }
+
+  private readonly onScroll = (): void => {
+    if (!this.page()) { this.showBookbar.set(false); return; }
+    const hero = document.getElementById('top');
+    this.showBookbar.set(!hero || hero.getBoundingClientRect().bottom < 88);
+  };
+
+  hasHero(): boolean {
+    return (this.page()?.sections ?? []).some((section) => section.templateType === 'hero');
+  }
 
   photos(section: PageSection): PageImage[] { return section.images.filter((image) => image.url); }
   heroShot(section: PageSection): PageImage | null {
@@ -536,6 +571,7 @@ export class PublicPage implements OnDestroy {
       this.page.set(page);
       this.home.set(home);
       if (!this.selected()) this.selected.set(this.days()[0] ?? '');
+      requestAnimationFrame(() => this.onScroll());
     } catch (err) {
       this.error.set(this.i18n.error(err));
     }

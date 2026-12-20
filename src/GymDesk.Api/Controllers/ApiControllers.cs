@@ -263,6 +263,14 @@ public class RoomsController(IRoomService rooms) : ControllerBase
         await rooms.CancelAsync(id, ct);
         return NoContent();
     }
+
+    [Authorize(Roles = "Owner")]
+    [HttpPost("/api/payments/{id:guid}/remove")]
+    public async Task<IActionResult> RemoveUnpaid(Guid id, CancellationToken ct)
+    {
+        await rooms.RemoveUnpaidAsync(id, ct);
+        return NoContent();
+    }
 }
 
 [ApiController]

@@ -735,9 +735,9 @@ function todayView(db: Db, who: User | null) {
     unpaid: db.payments.filter((row) => row.status === 'Pending').map((row) => ({
       paymentId: row.id, studentId: row.studentId, studentName: nameOf(db, row.studentId), description: row.description, amount: row.amount,
     })),
-    rooms: db.rooms.map((row) => {
+    rooms: db.rooms.filter((row) => row.isActive !== false).map((row) => {
       const stay = db.stays.find((item) => item.roomId === row.id && item.status !== 'Cancelled' && item.checkIn <= day && item.checkOut > day);
-      return { roomId: row.id, name: row.name, nameTh: row.nameTh, type: row.type, state: stay ? 'occupied' : 'free', guestName: stay ? nameOf(db, stay.studentId) : null, until: stay?.checkOut ?? null };
+      return { roomId: row.id, name: row.name, nameTh: row.nameTh, type: row.type, state: stay ? 'occupied' : 'free', guestName: stay ? nameOf(db, stay.studentId) : null, until: stay?.checkOut ?? null, stayId: stay?.id ?? null };
     }),
   };
 }
@@ -896,6 +896,28 @@ export function deskHandle(path: string, method: string, rawBody: BodyInit | nul
   if (method === 'POST' && /\/api\/privates\/[^/]+\/accept$/.test(url.pathname)) return setSlot(db, parts[2], 'Accepted');
   if (method === 'POST' && /\/api\/privates\/[^/]+\/decline$/.test(url.pathname)) return setSlot(db, parts[2], 'Open');
   if (method === 'POST' && /\/api\/privates\/[^/]+\/cancel$/.test(url.pathname)) return setSlot(db, parts[2], 'Cancelled');
+  if (method === 'POST' && /\/api\/rooms\/bookings\/[^/]+\/cancel$/.test(url.pathname)) {
+    if (!who || (who.role !== 'Owner' && who.role !== 'Trainer')) fail('forbidden');
+    const stay = db.stays.find((row) => row.id === parts[3]);
+    if (!stay) fail('not_found');
+    stay.status = 'Cancelled';
+    db.payments = db.payments.filter((row) => !(row.status === 'Pending' && row.description === (db.rooms.find((room) => room.id === stay.roomId)?.name ?? '')));
+    save(db);
+    return null;
+  }
+  if (method === 'POST' && /\/api\/payments\/[^/]+\/remove$/.test(url.pathname)) {
+    if (!who || who.role !== 'Owner') fail('forbidden');
+    const pay = db.payments.find((row) => row.id === parts[2]);
+    if (!pay) fail('not_found');
+    db.payments = db.payments.filter((row) => row.id !== pay.id);
+    const room = db.rooms.find((row) => row.name === pay.description);
+    if (room) {
+      const stay = db.stays.find((row) => row.roomId === room.id && row.studentId === pay.studentId && row.status !== 'Cancelled');
+      if (stay) stay.status = 'Cancelled';
+    }
+    save(db);
+    return null;
+  }
   if (method === 'GET' && url.pathname.startsWith('/api/payments/')) return paymentView(db, parts[2]);
   if (method === 'POST' && url.pathname.endsWith('/mark-paid')) return markPaid(db, parts[2], body);
   if (method === 'POST' && url.pathname.endsWith('/slip')) {

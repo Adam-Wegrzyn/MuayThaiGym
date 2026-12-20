@@ -212,7 +212,9 @@ public record UnpaidDto(
     Guid? StudentId,
     string StudentName,
     string Description,
-    decimal Amount);
+    decimal Amount,
+    Guid? RoomBookingId,
+    Guid? BookingId);
 
 public record RoomDayDto(
     Guid RoomId,
@@ -221,7 +223,8 @@ public record RoomDayDto(
     string Type,
     string State,
     string? GuestName,
-    string? Until);
+    string? Until,
+    Guid? StayId);
 
 public record MonthWeekDto(int From, int To, decimal Amount);
 
@@ -648,6 +651,7 @@ public interface IRoomService
     Task<CheckoutDto> BookAsync(RoomBookRequest request, CancellationToken ct);
     Task<CheckoutDto> BookPublicAsync(string slug, RoomBookRequest request, CancellationToken ct);
     Task CancelAsync(Guid roomBookingId, CancellationToken ct);
+    Task RemoveUnpaidAsync(Guid paymentId, CancellationToken ct);
 }
 
 public interface IStudentService

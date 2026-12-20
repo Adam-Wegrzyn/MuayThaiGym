@@ -13,8 +13,8 @@ interface Today {
   classes: ClassRow[];
   privates: PrivateRow[];
   expiring: { studentId: string; studentName: string; packageName?: string | null; packageNameTh: string; expiresOn: string; sessionsRemaining: number | null }[];
-  unpaid: { paymentId: string; studentName: string; description: string; amount: number }[];
-  rooms: { roomId: string; name: string; nameTh: string; state: string; guestName: string | null; until: string | null }[];
+  unpaid: { paymentId: string; studentName: string; description: string; amount: number; roomBookingId?: string | null; bookingId?: string | null }[];
+  rooms: { roomId: string; name: string; nameTh: string; state: string; guestName: string | null; until: string | null; stayId?: string | null }[];
 }
 
 @Component({
@@ -98,10 +98,15 @@ interface Today {
 
       <p class="section-title">{{ i18n.t('unpaid') }}</p>
       @for (row of day.unpaid; track row.paymentId) {
-        <a class="person" [routerLink]="['/app/pay', row.paymentId]">
-          <span>{{ row.studentName }} <small>{{ row.description }}</small></span>
-          <span>{{ i18n.baht(row.amount) }}</span>
-        </a>
+        <article class="card">
+          <a class="person" [routerLink]="['/app/pay', row.paymentId]">
+            <span>{{ row.studentName }} <small>{{ row.description }}</small></span>
+            <span>{{ i18n.baht(row.amount) }}</span>
+          </a>
+          @if (auth.role() === 'Owner') {
+            <button class="btn ghost" type="button" (click)="removeUnpaid(row.paymentId)">{{ i18n.t('removeBooking') }}</button>
+          }
+        </article>
       }
 
       <p class="section-title">{{ i18n.t('rooms') }}</p>
@@ -109,6 +114,9 @@ interface Today {
         <article class="card room">
           <h2>{{ i18n.lang() === 'th' && room.nameTh ? room.nameTh : room.name }}</h2>
           <p>{{ room.state === 'occupied' ? (room.guestName + ' · ' + i18n.t('until') + ' ' + i18n.dmy(room.until)) : i18n.t('available') }}</p>
+          @if (auth.role() === 'Owner' && room.stayId) {
+            <button class="btn ghost" type="button" (click)="removeStay(room.stayId)">{{ i18n.t('removeBooking') }}</button>
+          }
         </article>
       }
     } @else {
@@ -150,6 +158,20 @@ export class TodayPage {
 
   async cancel(id: string): Promise<void> {
     await this.api.post(`/api/privates/${id}/cancel`, { reason: '' });
+    await this.load();
+  }
+
+  async removeUnpaid(paymentId: string): Promise<void> {
+    if (!confirm(this.i18n.t('removeBookingAsk'))) return;
+    await this.api.post(`/api/payments/${paymentId}/remove`);
+    this.message.set(this.i18n.t('removed'));
+    await this.load();
+  }
+
+  async removeStay(stayId: string): Promise<void> {
+    if (!confirm(this.i18n.t('removeBookingAsk'))) return;
+    await this.api.post(`/api/rooms/bookings/${stayId}/cancel`);
+    this.message.set(this.i18n.t('removed'));
     await this.load();
   }
 

@@ -87,7 +87,9 @@ public sealed class DashboardService(GymOps ops, ScheduleService schedule) : IDa
             p.StudentId,
             p.StudentId is Guid id ? unpaidNames.GetValueOrDefault(id, "—") : "—",
             p.Description ?? "ค้างจ่าย",
-            p.Amount)).ToList();
+            p.Amount,
+            p.RoomBookingId,
+            p.BookingId)).ToList();
 
         var roomRows = await ops.Db.Rooms.Where(r => r.GymId == gym.Id && r.IsActive).OrderBy(r => r.SortOrder).ToListAsync(ct);
         var stays = await ops.Db.RoomBookings.Where(r => r.GymId == gym.Id && r.Status != RoomBookingStatus.Cancelled && r.CheckInDate <= today && r.CheckOutDate > today).ToListAsync(ct);
@@ -97,7 +99,8 @@ public sealed class DashboardService(GymOps ops, ScheduleService schedule) : IDa
         {
             var stay = stays.FirstOrDefault(s => s.RoomId == room.Id);
             return new RoomDayDto(room.Id, room.Name, room.NameTh, room.Type.ToString(), stay is null ? "free" : "occupied",
-                stay is null ? null : stayNames.GetValueOrDefault(stay.StudentId), stay is null ? null : GymClock.DateText(stay.CheckOutDate));
+                stay is null ? null : stayNames.GetValueOrDefault(stay.StudentId), stay is null ? null : GymClock.DateText(stay.CheckOutDate),
+                stay?.Id);
         }).ToList();
 
         var monthStart = new DateOnly(today.Year, today.Month, 1);

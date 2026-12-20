@@ -359,6 +359,32 @@ public sealed class RoomService(GymOps ops) : IRoomService
         var stay = await ops.Db.RoomBookings.FirstOrDefaultAsync(r => r.Id == roomBookingId && r.GymId == gym.Id, ct)
             ?? throw new AppException("not_found", "Room booking not found.", 404);
         stay.Status = RoomBookingStatus.Cancelled;
+        var pending = await ops.Db.Payments.Where(p => p.RoomBookingId == stay.Id && p.Status == PaymentRecordStatus.Pending).ToListAsync(ct);
+        ops.Db.Payments.RemoveRange(pending);
+        await ops.Db.SaveChangesAsync(ct);
+    }
+
+    public async Task RemoveUnpaidAsync(Guid paymentId, CancellationToken ct)
+    {
+        ops.RequireOwner();
+        var gym = await ops.RequireGymAsync(ct);
+        var payment = await ops.Db.Payments.FirstOrDefaultAsync(p => p.Id == paymentId && p.GymId == gym.Id, ct)
+            ?? throw new AppException("not_found", "Payment not found.", 404);
+        if (payment.Status != PaymentRecordStatus.Pending)
+            throw new AppException("invalid_status", "Only an unpaid charge can be removed.");
+        if (payment.RoomBookingId is Guid stayId)
+        {
+            var stay = await ops.Db.RoomBookings.FirstOrDefaultAsync(r => r.Id == stayId && r.GymId == gym.Id, ct);
+            if (stay is not null)
+                ops.Db.RoomBookings.Remove(stay);
+        }
+        if (payment.BookingId is Guid bookingId)
+        {
+            var booking = await ops.Db.Bookings.FirstOrDefaultAsync(b => b.Id == bookingId && b.GymId == gym.Id, ct);
+            if (booking is not null)
+                booking.Status = BookingStatus.Cancelled;
+        }
+        ops.Db.Payments.Remove(payment);
         await ops.Db.SaveChangesAsync(ct);
     }
 

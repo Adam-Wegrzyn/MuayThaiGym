@@ -161,7 +161,7 @@ interface Checkout { passToken: string; amountDue: number; promptPayPayload: str
               @for (row of classesOn(); track row.id) {
                 <button class="slot" type="button" [disabled]="row.spotsLeft === 0" (click)="beginClass(row)">
                   <b>{{ row.startTime }}</b>
-                  <span>{{ i18n.lang() === 'th' ? row.nameTh : row.name }}<small>{{ i18n.dmy(row.date) }} · {{ row.trainerName }} · {{ i18n.t('spots') }} {{ row.spotsLeft }}</small></span>
+                  <span>{{ i18n.lang() === 'th' ? row.nameTh : row.name }}<small>{{ i18n.dmy(row.date) }}@if (row.trainerName) { · {{ row.trainerName }} } · {{ i18n.t('spots') }} {{ row.spotsLeft }}</small></span>
                   <em>{{ row.spotsLeft === 0 ? i18n.t('full') : i18n.t('book') }}</em>
                 </button>
               }

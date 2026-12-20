@@ -734,7 +734,7 @@ function todayView(db: Db, who: User | null) {
       studentPackageId: row.id, studentId: row.studentId, studentName: nameOf(db, row.studentId), packageName: row.name, packageNameTh: row.nameTh, expiresOn: row.expiresOn, sessionsRemaining: row.sessionsRemaining, kind: row.kind,
     })),
     unpaid: db.payments.filter((row) => row.status === 'Pending').map((row) => ({
-      paymentId: row.id, studentId: row.studentId, studentName: nameOf(db, row.studentId), description: row.description, amount: row.amount,
+      paymentId: row.id, studentId: row.studentId, studentName: nameOf(db, row.studentId), description: unpaidStay(db, row), amount: row.amount,
     })),
     rooms: db.rooms.filter((row) => row.isActive !== false).map((row) => {
       const stay = db.stays.find((item) => item.roomId === row.id && item.status !== 'Cancelled' && item.checkIn <= day && item.checkOut > day);
@@ -764,7 +764,8 @@ function bookRoom(db: Db, raw: Record<string, string>) {
   const nights = Math.max(1, Math.round((Date.parse(checkOut) - Date.parse(checkIn)) / 86400000));
   const amount = period === 'Week' ? room.week : period === 'Month' ? room.month : room.night * nights;
   db.stays.push({ id: id('stay'), roomId: room.id, studentId: person.id, checkIn, checkOut, included: false, status: 'Reserved' });
-  const payment = charge(person.id, null, null, room.name, amount, 'Public', 'room', room.name);
+  const stayDates = `${checkIn.split('-').reverse().join('/')} – ${checkOut.split('-').reverse().join('/')}`;
+  const payment = charge(person.id, null, null, `${room.name} · ${stayDates}`, amount, 'Public', 'room', `${room.name} · ${stayDates}`);
   db.payments.push(payment);
   save(db);
   return { bookingId: null, passToken: person.passToken, amountDue: amount, paymentId: payment.id, promptPayPayload: payment.promptPayPayload, status: 'pending' };
@@ -1266,6 +1267,13 @@ function setSlot(db: Db, slotId: string, status: string) {
   return {};
 }
 
+function unpaidStay(db: Db, payment: Payment): string {
+  if (payment.bucket !== 'room' || payment.description.includes('–')) return payment.description;
+  const stay = db.stays.find((row) => row.studentId === payment.studentId && row.status !== 'Cancelled' && payment.description.startsWith(db.rooms.find((room) => room.id === row.roomId)?.name ?? ''));
+  if (!stay) return payment.description;
+  return `${payment.description} · ${stay.checkIn.split('-').reverse().join('/')} – ${stay.checkOut.split('-').reverse().join('/')}`;
+}
+
 function paymentView(db: Db, paymentId: string) {
   const payment = db.payments.find((row) => row.id === paymentId);
   if (!payment) fail('not_found');
@@ -1273,6 +1281,7 @@ function paymentView(db: Db, paymentId: string) {
   const pass = db.passes.find((row) => row.id === payment.passId);
   return {
     ...payment,
+    description: unpaidStay(db, payment),
     studentName: nameOf(db, payment.studentId),
     parentDue: booking?.amountDue ?? pass?.price ?? payment.amount,
     parentPaid: booking?.amountPaid ?? pass?.amountPaid ?? (payment.status === 'Paid' ? payment.amount : 0),

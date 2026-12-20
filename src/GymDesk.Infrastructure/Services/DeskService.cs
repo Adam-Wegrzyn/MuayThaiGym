@@ -111,11 +111,13 @@ public sealed class DashboardService(GymOps ops, ScheduleService schedule) : IDa
 
         var unpaidStudents = pendingPays.Where(p => p.StudentId != null).Select(p => p.StudentId!.Value).Distinct().ToList();
         var unpaidNames = await ops.Db.Students.Where(s => unpaidStudents.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.DisplayName, ct);
+        var unpaidStayIds = pendingPays.Where(p => p.RoomBookingId != null).Select(p => p.RoomBookingId!.Value).Distinct().ToList();
+        var unpaidStays = await ops.Db.RoomBookings.Where(r => unpaidStayIds.Contains(r.Id)).ToDictionaryAsync(r => r.Id, ct);
         var unpaid = pendingPays.Where(p => p.Amount > 0).Select(p => new UnpaidDto(
             p.Id,
             p.StudentId,
             p.StudentId is Guid id ? unpaidNames.GetValueOrDefault(id, "—") : "—",
-            p.Description ?? "ค้างจ่าย",
+            StayText.StayDescription(p, unpaidStays),
             p.Amount,
             p.RoomBookingId,
             p.BookingId)).ToList();
@@ -228,8 +230,9 @@ public sealed class DashboardService(GymOps ops, ScheduleService schedule) : IDa
             }
             else if (payment.RoomBookingId is Guid roomBookingId && roomBookings.TryGetValue(roomBookingId, out var stay) && rooms.TryGetValue(stay.RoomId, out var room))
             {
-                description = room.Name;
-                descriptionTh = string.IsNullOrWhiteSpace(room.NameTh) ? room.Name : room.NameTh;
+                var dates = $"{When.Label(stay.CheckInDate)} – {When.Label(stay.CheckOutDate)}";
+                description = $"{room.Name} · {dates}";
+                descriptionTh = $"{(string.IsNullOrWhiteSpace(room.NameTh) ? room.Name : room.NameTh)} · {dates}";
             }
             else if (bucket == "private")
             {
@@ -331,7 +334,14 @@ public sealed class PaymentService(GymOps ops, IFileStorage files, IDtvService d
             due = pass.Price;
             paid = pass.AmountPaid;
         }
-        return new PaymentDto(payment.Id, payment.StudentId, name, payment.Description, payment.Amount, payment.Status.ToString(),
+        var description = payment.Description;
+        if (payment.RoomBookingId is Guid stayId)
+        {
+            var stay = await ops.Db.RoomBookings.FirstOrDefaultAsync(r => r.Id == stayId, ct);
+            if (stay is not null)
+                description = StayText.StayDescription(payment, new Dictionary<Guid, RoomBooking> { [stay.Id] = stay });
+        }
+        return new PaymentDto(payment.Id, payment.StudentId, name, description, payment.Amount, payment.Status.ToString(),
             payment.Method.ToString(), payment.Status == PaymentRecordStatus.Pending ? payment.PromptPayPayload : null,
             payment.SlipPhotoKey is not null, payment.TierName, due, paid);
     }
@@ -370,5 +380,17 @@ public sealed class NotificationQuery(GymOps ops) : INotificationQuery
             throw new AppException("forbidden", "Not your notification.", 403);
         note.IsRead = true;
         await ops.Db.SaveChangesAsync(ct);
+    }
+}
+
+file static class StayText
+{
+    public static string StayDescription(Payment payment, IReadOnlyDictionary<Guid, RoomBooking> stays)
+    {
+        var text = string.IsNullOrWhiteSpace(payment.Description) ? "ค้างจ่าย" : payment.Description;
+        if (payment.RoomBookingId is not Guid stayId || !stays.TryGetValue(stayId, out var stay))
+            return text;
+        var dates = $"{When.Label(stay.CheckInDate)} – {When.Label(stay.CheckOutDate)}";
+        return text.Contains(dates, StringComparison.Ordinal) ? text : $"{text} · {dates}";
     }
 }

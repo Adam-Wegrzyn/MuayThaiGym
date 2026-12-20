@@ -343,7 +343,7 @@ public sealed class RoomService(GymOps ops) : IRoomService
         Payment? payment = null;
         if (total > 0)
         {
-            payment = ops.Billing.OpenCharge(gym, student, total, room.Name, applied, tierName, null, null, stay.Id);
+            payment = ops.Billing.OpenCharge(gym, student, total, StayCharge(room.Name, checkIn, checkOut), applied, tierName, null, null, stay.Id);
             ops.Db.Payments.Add(payment);
             if (request.MarkPaid)
                 await ops.Billing.MarkAsync(payment, Fields.PayMethod(request.Method), null, ops.Current.UserId, ct);
@@ -402,6 +402,9 @@ public sealed class RoomService(GymOps ops) : IRoomService
         var list = ids.Distinct().ToList();
         return await ops.Db.Students.Where(s => list.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.DisplayName, ct);
     }
+
+    private static string StayCharge(string roomName, DateOnly checkIn, DateOnly checkOut) =>
+        $"{roomName} · {When.Label(checkIn)} – {When.Label(checkOut)}";
 
     private static RoomStaffDto Map(Room room, IReadOnlyDictionary<Guid, PriceTier> tiers) => new(
         room.Id,

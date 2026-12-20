@@ -74,14 +74,17 @@ interface MonthReport {
 
       <p class="section-title">{{ i18n.t('payments') }}</p>
       @for (item of row.payments; track item.paymentId) {
-        <a class="person" [routerLink]="['/app/pay', item.paymentId]">
-          <span>{{ item.studentName }}
-            <small>{{ i18n.named(item.description, item.descriptionTh) }} · {{ i18n.dmy(item.date) }} · {{ i18n.tier(item.tierName) }}</small>
-          </span>
-          <span>{{ i18n.baht(item.amount) }}
-            @if (item.status !== 'Paid') { <small class="due">{{ i18n.t('unpaid') }}</small> }
-          </span>
-        </a>
+        <article class="card">
+          <a class="person" [routerLink]="['/app/pay', item.paymentId]">
+            <span>{{ item.studentName }}
+              <small>{{ i18n.named(item.description, item.descriptionTh) }} · {{ i18n.dmy(item.date) }} · {{ i18n.tier(item.tierName) }}</small>
+            </span>
+            <span>{{ i18n.baht(item.amount) }}
+              @if (item.status !== 'Paid') { <small class="due">{{ i18n.t('unpaid') }}</small> }
+            </span>
+          </a>
+          <button class="btn ghost" type="button" (click)="remove(item.paymentId)">{{ i18n.t('removeBooking') }}</button>
+        </article>
       }
       @if (!row.payments.length) { <p class="empty">{{ i18n.t('empty') }}</p> }
     } @else if (error()) {
@@ -142,6 +145,16 @@ export class MonthPage {
     if (key === 'PromptPay') return this.i18n.t('tookPromptPay');
     if (key === 'Gateway') return this.i18n.t('tookCard');
     return this.i18n.t('tookCash');
+  }
+
+  async remove(paymentId: string): Promise<void> {
+    if (!confirm(this.i18n.t('removeBookingAsk'))) return;
+    try {
+      await this.api.post(`/api/payments/${paymentId}/remove`);
+      await this.load();
+    } catch (err) {
+      this.error.set(this.i18n.error(err));
+    }
   }
 
   private async load(): Promise<void> {

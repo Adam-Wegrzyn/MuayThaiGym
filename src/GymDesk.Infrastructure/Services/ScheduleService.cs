@@ -41,24 +41,41 @@ public sealed class ScheduleService(GymOps ops) : IScheduleService
             : new ClassTemplate { GymId = gym.Id };
         if (id is null)
             ops.Db.ClassTemplates.Add(template);
-        template.Name = request.Name.Trim();
-        template.NameTh = request.NameTh.Trim();
+        template.Name = (request.Name ?? "").Trim();
+        template.NameTh = (request.NameTh ?? "").Trim();
         template.DayOfWeek = (DayOfWeek)Math.Clamp(request.DayOfWeek, 0, 6);
         template.LocalStartTime = Fields.Clock(request.LocalStartTime);
         template.DurationMinutes = request.DurationMinutes is < 15 or > 240 ? 60 : request.DurationMinutes;
         template.Capacity = Math.Max(1, request.Capacity);
         template.TrainerId = request.TrainerId;
         template.IsActive = request.IsActive;
-        if (id is not null)
+        if (string.IsNullOrWhiteSpace(template.Name))
+            throw new AppException("invalid_value", "A class needs a name.");
+        if (string.IsNullOrWhiteSpace(template.NameTh))
+            template.NameTh = template.Name;
+        var closed = (await ops.Db.ClosedDays.Where(d => d.GymId == gym.Id).Select(d => d.Date).ToListAsync(ct)).ToHashSet();
+        var future = await ops.Db.ClassSessions.Where(s => s.ClassTemplateId == template.Id && s.StartsAtUtc >= DateTime.UtcNow).ToListAsync(ct);
+        foreach (var session in future)
         {
-            var future = await ops.Db.ClassSessions.Where(s => s.ClassTemplateId == template.Id && s.StartsAtUtc >= DateTime.UtcNow && s.Status == ClassSessionStatus.Scheduled).ToListAsync(ct);
-            foreach (var session in future)
+            var localDay = GymClock.ToLocal(session.StartsAtUtc, gym.TimeZoneId).Date;
+            if (!template.IsActive || closed.Contains(localDay))
             {
-                session.Capacity = template.Capacity;
-                session.TrainerId = template.TrainerId;
+                if (session.Status == ClassSessionStatus.Scheduled)
+                    session.Status = ClassSessionStatus.Cancelled;
+                continue;
             }
+            if (session.Status == ClassSessionStatus.Cancelled)
+                session.Status = ClassSessionStatus.Scheduled;
+            var local = GymClock.ToLocal(session.StartsAtUtc, gym.TimeZoneId);
+            var starts = GymClock.ToUtc(local.Date, template.LocalStartTime, gym.TimeZoneId);
+            session.StartsAtUtc = starts;
+            session.EndsAtUtc = starts.AddMinutes(template.DurationMinutes);
+            session.Capacity = template.Capacity;
+            session.TrainerId = template.TrainerId;
         }
         await ops.Db.SaveChangesAsync(ct);
+        var today = GymClock.Today(gym.TimeZoneId);
+        await SessionGenerator.EnsureAsync(ops.Db, gym, today, today.AddDays(14), ct);
         var trainers = await ops.Db.Trainers.Where(t => t.GymId == gym.Id).ToDictionaryAsync(t => t.Id, t => t.DisplayNameTh ?? t.DisplayName, ct);
         return Map(template, trainers);
     }
@@ -115,6 +132,8 @@ public sealed class ScheduleService(GymOps ops) : IScheduleService
         var ids = sessions.Select(s => s.Id).ToList();
         var bookings = await ops.Db.Bookings.Where(b => b.ClassSessionId != null && ids.Contains(b.ClassSessionId.Value)
             && (b.Status == BookingStatus.Pending || b.Status == BookingStatus.Confirmed || b.Status == BookingStatus.Completed)).ToListAsync(ct);
+        var guestIds = bookings.Select(b => b.StudentId).Distinct().ToList();
+        var guestNames = await ops.Db.Students.Where(s => guestIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.DisplayName, ct);
         var templates = await ops.Db.ClassTemplates.Where(t => t.GymId == gym.Id).ToDictionaryAsync(t => t.Id, ct);
         var trainers = await ops.Db.Trainers.Where(t => t.GymId == gym.Id).ToDictionaryAsync(t => t.Id, t => t.DisplayNameTh ?? t.DisplayName, ct);
         return sessions.Select(session =>
@@ -122,7 +141,9 @@ public sealed class ScheduleService(GymOps ops) : IScheduleService
             var local = GymClock.ToLocal(session.StartsAtUtc, gym.TimeZoneId);
             var finish = GymClock.ToLocal(session.EndsAtUtc, gym.TimeZoneId);
             templates.TryGetValue(session.ClassTemplateId, out var template);
-            var booked = bookings.Count(b => b.ClassSessionId == session.Id);
+            var bookedRows = bookings.Where(b => b.ClassSessionId == session.Id).ToList();
+            var booked = bookedRows.Count;
+            var guests = bookedRows.Select(b => b.StudentId is Guid studentId && guestNames.TryGetValue(studentId, out var guest) ? guest : b.GuestName ?? "").Where(name => name.Length > 0).ToList();
             return new ScheduleClassDto(
                 session.Id,
                 GymClock.DateText(local.Date),
@@ -135,7 +156,8 @@ public sealed class ScheduleService(GymOps ops) : IScheduleService
                 booked,
                 Math.Max(0, session.Capacity - booked),
                 session.TrainerId is Guid trainerId && trainers.TryGetValue(trainerId, out var name) ? name : null,
-                session.TrainerId);
+                session.TrainerId,
+                guests);
         }).ToList();
     }
 
@@ -194,13 +216,13 @@ public sealed class PublicService(GymOps ops, ScheduleService schedule) : IPubli
     {
         var gym = await ops.GymBySlugAsync(slug, ct);
         var today = GymClock.Today(gym.TimeZoneId);
-        await SessionGenerator.EnsureAsync(ops.Db, gym, today, today.AddDays(7), ct);
-        var classes = await schedule.PublicClassesAsync(gym, today, today.AddDays(7), ct);
+        await SessionGenerator.EnsureAsync(ops.Db, gym, today, today.AddDays(14), ct);
+        var classes = await schedule.PublicClassesAsync(gym, today, today.AddDays(14), ct);
         var packages = await ops.Db.Packages.Where(p => p.GymId == gym.Id && p.IsActive).OrderBy(p => p.SortOrder).ToListAsync(ct);
         var rooms = await RoomsAsync(slug, today, today.AddDays(1), ct);
         var trainers = await ops.Db.Trainers.Where(t => t.GymId == gym.Id && t.IsActive)
             .Select(t => new PublicTrainerDto(t.Id, t.DisplayName, t.DisplayNameTh, t.Bio, t.Color)).ToListAsync(ct);
-        var slots = await OpenSlotsAsync(gym, today, today.AddDays(7), ct);
+        var slots = await OpenSlotsAsync(gym, today, today.AddDays(14), ct);
         return new PublicHomeDto(MapGym(gym), classes, packages.Select(PublicCatalog.Package).ToList(), rooms, trainers, slots);
     }
 

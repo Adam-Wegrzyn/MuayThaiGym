@@ -5,7 +5,8 @@ import { Auth } from '../core/auth';
 import { I18n } from '../core/i18n';
 
 interface Roster { bookingId: string; name: string; checkedIn: boolean; paymentStatus: string; amountDue: number; sessionsRemaining: number | null; }
-interface ClassRow { sessionId: string; nameTh: string; name: string; startTime: string; endTime: string; booked: number; capacity: number; trainerName: string; roster: Roster[]; }
+interface ClassRow { sessionId: string; nameTh: string; name: string; startTime: string; endTime: string; booked: number; capacity: number; trainerName: string; roster: Roster[]; date: string; }
+interface ClassBooking { bookingId: string; studentName: string; className: string; classNameTh: string; date: string; startTime: string; paymentStatus: string; amountDue: number; }
 interface PrivateRow { slotId: string; bookingId: string | null; trainerName: string; startTime: string; endTime: string; status: string; studentName: string | null; amountDue: number; paymentId: string | null; }
 interface Today {
   dateLabel: string; weekdayTh: string; weekdayEn: string; gymClosed: boolean; monthRevenue: number;
@@ -15,6 +16,7 @@ interface Today {
   expiring: { studentId: string; studentName: string; packageName?: string | null; packageNameTh: string; expiresOn: string; sessionsRemaining: number | null }[];
   unpaid: { paymentId: string; studentName: string; description: string; amount: number; roomBookingId?: string | null; bookingId?: string | null }[];
   rooms: { roomId: string; name: string; nameTh: string; state: string; guestName: string | null; until: string | null; stayId?: string | null; checkIn?: string | null; price?: number | null; paymentStatus?: string | null }[];
+  classBookings: ClassBooking[];
 }
 
 @Component({
@@ -52,14 +54,15 @@ interface Today {
       }
 
       @for (row of day.classes; track row.sessionId) {
-        <p class="section-title">{{ i18n.lang() === 'th' ? row.nameTh : row.name }} · {{ row.startTime }}</p>
+        <p class="section-title">{{ i18n.lang() === 'th' ? row.nameTh : row.name }} · {{ i18n.dmy(row.date) }} · {{ row.startTime }}</p>
         <article class="card">
           <p>{{ row.trainerName }} · {{ row.booked }}/{{ row.capacity }}</p>
           @for (person of row.roster; track person.bookingId) {
             <button class="person" type="button" [disabled]="person.checkedIn" (click)="checkIn(person.bookingId)">
               <span>{{ person.name }}
                 <small>
-                  @if (person.sessionsRemaining !== null) { {{ i18n.t('sessionsLeft') }} {{ person.sessionsRemaining }} }
+                  {{ i18n.dmy(row.date) }} · {{ row.startTime }}
+                  @if (person.sessionsRemaining !== null) { · {{ i18n.t('sessionsLeft') }} {{ person.sessionsRemaining }} }
                   @if (person.amountDue > 0) { · {{ i18n.t('unpaid') }} {{ i18n.baht(person.amountDue) }} }
                 </small>
               </span>
@@ -69,6 +72,16 @@ interface Today {
           @if (!row.roster.length) { <p class="empty">{{ i18n.t('empty') }}</p> }
         </article>
       }
+
+      <p class="section-title">{{ i18n.t('classBookings') }}</p>
+      @for (row of day.classBookings ?? []; track row.bookingId) {
+        <article class="card">
+          <h2>{{ row.studentName }}</h2>
+          <p>{{ i18n.named(row.className, row.classNameTh) }} · {{ i18n.dmy(row.date) }} · {{ row.startTime }}</p>
+          <p>{{ row.paymentStatus === 'Paid' ? i18n.t('paid') : i18n.t('unpaid') }}@if (row.amountDue > 0) { · {{ i18n.baht(row.amountDue) }} }</p>
+        </article>
+      }
+      @if (!(day.classBookings ?? []).length) { <p class="empty">{{ i18n.t('empty') }}</p> }
 
       <p class="section-title">{{ i18n.t('privates') }}</p>
       @for (row of day.privates; track row.slotId) {

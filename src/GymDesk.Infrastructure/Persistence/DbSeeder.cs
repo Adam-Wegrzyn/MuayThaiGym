@@ -191,6 +191,7 @@ public static class DbSeeder
         if (await db.Gyms.AnyAsync(ct))
         {
             await EnsureOwnerAsync(services, config, ct);
+            await EnsureClassTimetableAsync(db, ct);
             return;
         }
         var email = config["SeedOwner:Email"];
@@ -241,7 +242,33 @@ public static class DbSeeder
         Room(db, gym, local, "Dorm Bed", "เตียงหอพัก", RoomType.Dorm, 250, 1500, 4000, 200, 1200, 3000, 4);
         await db.SaveChangesAsync(ct);
         await EnsureOwnerAsync(services, config, ct);
+        await EnsureClassTimetableAsync(db, ct);
     }
+
+    private static async Task EnsureClassTimetableAsync(GymDeskDbContext db, CancellationToken ct)
+    {
+        var gym = await db.Gyms.OrderBy(g => g.Name).FirstOrDefaultAsync(ct);
+        if (gym is null || await db.ClassTemplates.AnyAsync(t => t.GymId == gym.Id, ct))
+            return;
+
+        foreach (var day in new[] { DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday, DayOfWeek.Saturday })
+        {
+            db.ClassTemplates.Add(LiveClass(gym, "Muay Thai Basics", "มวยไทยพื้นฐาน", day, new TimeOnly(7, 30), 60, 16));
+            db.ClassTemplates.Add(LiveClass(gym, "All Levels", "มวยไทยทั่วไป", day, new TimeOnly(16, 0), 90, 20));
+            if (day is DayOfWeek.Tuesday or DayOfWeek.Thursday or DayOfWeek.Saturday)
+                db.ClassTemplates.Add(LiveClass(gym, "Clinch", "คลินช์", day, new TimeOnly(9, 0), 60, 12));
+        }
+        await db.SaveChangesAsync(ct);
+        var today = GymClock.Today(gym.TimeZoneId);
+        await SessionGenerator.EnsureAsync(db, gym, today, today.AddDays(14), ct);
+    }
+
+    private static ClassTemplate LiveClass(Gym gym, string name, string nameTh, DayOfWeek day, TimeOnly time, int minutes, int capacity) =>
+        new()
+        {
+            GymId = gym.Id, Name = name, NameTh = nameTh, DayOfWeek = day, LocalStartTime = time,
+            DurationMinutes = minutes, Capacity = capacity
+        };
 
     private static async Task EnsureOwnerAsync(IServiceProvider services, IConfiguration config, CancellationToken ct)
     {

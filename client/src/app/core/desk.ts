@@ -118,6 +118,7 @@ interface Db {
   payments: Payment[];
   stays: Stay[];
   sessions: Session[];
+  templates?: { id: string; name: string; nameTh: string; dayOfWeek: number; localStartTime: string; durationMinutes: number; capacity: number; trainerId: string | null; isActive: boolean }[];
   slots: Slot[];
   closed: { id: string; date: string; reason: string }[];
   notes: { id: string; titleTh: string; titleEn: string; bodyTh: string; bodyEn: string; isRead: boolean }[];
@@ -713,7 +714,7 @@ function todayView(db: Db, who: User | null) {
       amount: paid.filter((row) => (row.tierName || 'Public') === tierName).reduce((sum, row) => sum + row.amount, 0),
     })),
     classes: classes.map((row) => ({
-      sessionId: row.id, name: row.name, nameTh: row.nameTh, startTime: row.start, endTime: row.end,
+      sessionId: row.id, name: row.name, nameTh: row.nameTh, date: row.date, startTime: row.start, endTime: row.end,
       booked: db.bookings.filter((item) => item.sessionId === row.id && item.status !== 'Cancelled').length,
       capacity: row.capacity, trainerName: row.trainerName,
       roster: db.bookings.filter((item) => item.sessionId === row.id && item.status !== 'Cancelled').map((item) => ({
@@ -739,6 +740,14 @@ function todayView(db: Db, who: User | null) {
       const stay = db.stays.find((item) => item.roomId === row.id && item.status !== 'Cancelled' && item.checkIn <= day && item.checkOut > day);
       return { roomId: row.id, name: row.name, nameTh: row.nameTh, type: row.type, state: stay ? 'occupied' : 'free', guestName: stay ? nameOf(db, stay.studentId) : null, until: stay?.checkOut ?? null, stayId: stay?.id ?? null };
     }),
+    classBookings: db.bookings.filter((item) => item.sessionId && item.status !== 'Cancelled').flatMap((item) => {
+      const session = db.sessions.find((row) => row.id === item.sessionId);
+      if (!session || session.date < day || session.date > addDays(day, 14)) return [];
+      return [{
+        bookingId: item.id, studentName: nameOf(db, item.studentId), className: session.name, classNameTh: session.nameTh,
+        date: session.date, startTime: session.start, paymentStatus: item.paymentStatus, amountDue: item.amountDue,
+      }];
+    }).sort((a, b) => `${a.date}${a.startTime}`.localeCompare(`${b.date}${b.startTime}`)),
   };
 }
 
@@ -884,6 +893,9 @@ export function deskHandle(path: string, method: string, rawBody: BodyInit | nul
     return passView(db, person);
   }
   if (method === 'GET' && url.pathname === '/api/schedule') return schedule(db, url);
+  if (method === 'GET' && url.pathname === '/api/schedule/templates') return classTemplates(db);
+  if (method === 'POST' && url.pathname === '/api/schedule/templates') return saveTemplate(db, null, JSON.parse(String(rawBody ?? '{}')));
+  if (method === 'PUT' && url.pathname.startsWith('/api/schedule/templates/')) return saveTemplate(db, parts[3], JSON.parse(String(rawBody ?? '{}')));
   if (method === 'POST' && url.pathname === '/api/schedule/closed-days') {
     db.closed.push({ id: id('closed'), date: body['date'], reason: body['reason'] ?? '' });
     save(db);
@@ -1051,6 +1063,79 @@ export function deskHandle(path: string, method: string, rawBody: BodyInit | nul
   fail('not_found');
 }
 
+function classTemplates(db: Db) {
+  if (db.templates?.length) return db.templates;
+  const seen = new Set<string>();
+  const rows: NonNullable<Db['templates']> = [];
+  for (const row of db.sessions) {
+    const day = new Date(`${row.date}T12:00:00+07:00`).getDay();
+    const key = `${day}|${row.start}|${row.name}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const [startH, startM] = row.start.split(':').map(Number);
+    const [endH, endM] = row.end.split(':').map(Number);
+    rows.push({
+      id: key, name: row.name, nameTh: row.nameTh, dayOfWeek: day, localStartTime: row.start,
+      durationMinutes: (endH * 60 + endM) - (startH * 60 + startM), capacity: row.capacity, trainerId: null, isActive: row.status === 'Scheduled',
+    });
+  }
+  db.templates = rows;
+  save(db);
+  return rows;
+}
+
+function saveTemplate(db: Db, templateId: string | null, raw: Record<string, unknown>) {
+  const templates = classTemplates(db);
+  const name = String(raw['name'] ?? '').trim();
+  if (!name) fail('invalid_value');
+  const dayOfWeek = Number(raw['dayOfWeek'] ?? 1);
+  const localStartTime = String(raw['localStartTime'] ?? '07:30').slice(0, 5);
+  const durationMinutes = Number(raw['durationMinutes'] ?? 60);
+  const capacity = Math.max(1, Number(raw['capacity'] ?? 16));
+  const isActive = raw['isActive'] !== false;
+  let row = templateId ? templates.find((item) => item.id === templateId) : undefined;
+  if (templateId && !row) fail('not_found');
+  if (!row) {
+    row = { id: id('tpl'), name, nameTh: String(raw['nameTh'] ?? name), dayOfWeek, localStartTime, durationMinutes, capacity, trainerId: null, isActive: true };
+    templates.push(row);
+  } else {
+    row.name = name;
+    row.nameTh = String(raw['nameTh'] ?? name);
+    row.dayOfWeek = dayOfWeek;
+    row.localStartTime = localStartTime;
+    row.durationMinutes = durationMinutes;
+    row.capacity = capacity;
+    row.isActive = isActive;
+  }
+  const end = addMinutes(localStartTime, durationMinutes);
+  for (let offset = 0; offset <= 14; offset++) {
+    const date = addDays(today(), offset);
+    if (new Date(`${date}T12:00:00+07:00`).getDay() !== row.dayOfWeek) continue;
+    const existing = db.sessions.find((item) => item.date === date && item.name === row!.name && item.start === localStartTime);
+    if (!row.isActive) {
+      if (existing) existing.status = 'Cancelled';
+      continue;
+    }
+    if (existing) {
+      existing.status = 'Scheduled';
+      existing.capacity = capacity;
+      existing.end = end;
+      existing.nameTh = row.nameTh;
+    } else {
+      db.sessions.push(session(date, localStartTime, end, row.name, row.nameTh, capacity, ''));
+    }
+  }
+  db.templates = templates;
+  save(db);
+  return row;
+}
+
+function addMinutes(start: string, minutes: number): string {
+  const [hour, minute] = start.split(':').map(Number);
+  const total = hour * 60 + minute + minutes;
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+}
+
 function schedule(db: Db, url: URL) {
   const from = url.searchParams.get('from') ?? today();
   const to = url.searchParams.get('to') ?? addDays(from, 6);
@@ -1060,6 +1145,7 @@ function schedule(db: Db, url: URL) {
     classes: db.sessions.filter((row) => row.date >= from && row.date <= to).map((row) => ({
       id: row.id, date: row.date, startTime: row.start, endTime: row.end, name: row.name, nameTh: row.nameTh, status: row.status,
       booked: taken(row.id), capacity: row.capacity, trainerName: row.trainerName,
+      guests: db.bookings.filter((item) => item.sessionId === row.id && item.status !== 'Cancelled').map((item) => nameOf(db, item.studentId)),
     })),
     privates: db.slots.filter((row) => row.date >= from && row.date <= to).map((row) => ({
       id: row.id, date: row.date, startTime: row.start, endTime: row.end, status: row.status, trainerName: row.trainerName,
@@ -1086,7 +1172,8 @@ function bookClass(db: Db, body: Record<string, string>) {
   const booking = book(person.id, row, covered?.id ?? null, amount, amount === 0 ? 'Paid' : 'Unpaid', 'Class', false, body['source'] ?? '');
   let payment: Payment | null = null;
   if (amount > 0) {
-    payment = charge(person.id, booking.id, null, row.nameTh, amount, person.priceTierId ? 'Local' : 'Public', 'dropin', row.name);
+    const day = row.date.split('-').reverse().join('/');
+    payment = charge(person.id, booking.id, null, `${row.nameTh} · ${day} ${row.start}`, amount, person.priceTierId ? 'Local' : 'Public', 'dropin', `${row.name} · ${day} ${row.start}`);
     booking.paymentId = payment.id;
     db.payments.push(payment);
   }

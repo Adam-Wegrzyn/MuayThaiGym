@@ -18,13 +18,13 @@ interface Upcoming { date: string; startTime: string; title: string; }
     @if (error()) { <div class="banner">{{ error() }}</div> }
     <div class="days">
       @for (day of days(); track day) {
-        <button class="chip" type="button" [class.on]="day === selected()" (click)="selected.set(day)">{{ i18n.weekday(day) }}</button>
+        <button class="chip" type="button" [class.on]="day === selected()" (click)="selected.set(day)">{{ i18n.weekday(day) }} {{ i18n.dmy(day).slice(0, 5) }}</button>
       }
     </div>
     @for (row of classesOn(); track row.id) {
       <button class="slot" type="button" [disabled]="row.spotsLeft === 0 || busy() || taken(row)" (click)="bookClass(row)">
         <b>{{ row.startTime }}</b>
-        <span>{{ i18n.lang() === 'th' ? row.nameTh : row.name }}<small>{{ row.trainerName }} · {{ i18n.t('spots') }} {{ row.spotsLeft }}</small></span>
+        <span>{{ i18n.lang() === 'th' ? row.nameTh : row.name }}<small>{{ i18n.dmy(row.date) }} · {{ row.trainerName }} · {{ i18n.t('spots') }} {{ row.spotsLeft }}</small></span>
         <em>{{ taken(row) ? i18n.t('booked') : i18n.t('book') }}</em>
       </button>
     }
@@ -63,16 +63,16 @@ export class BookPage {
   }
   slotsOn(): Slot[] { return (this.home()?.slots ?? []).filter((row) => row.date === this.selected()); }
 
-  async bookClass(row: ClassRow): Promise<void> { await this.send('/api/bookings/classes', { classSessionId: row.id }); }
-  async bookPrivate(slot: Slot): Promise<void> { await this.send('/api/bookings/privates', { slotId: slot.id }); }
+  async bookClass(row: ClassRow): Promise<void> { await this.send('/api/bookings/classes', { classSessionId: row.id }, `${this.i18n.dmy(row.date)} · ${row.startTime}`); }
+  async bookPrivate(slot: Slot): Promise<void> { await this.send('/api/bookings/privates', { slotId: slot.id }, `${this.i18n.dmy(slot.date)} · ${slot.startTime}`); }
 
-  private async send(path: string, body: object): Promise<void> {
+  private async send(path: string, body: object, when: string): Promise<void> {
     this.busy.set(true);
     this.error.set(null);
     try {
       const result = await this.api.post<Checkout>(path, { ...body, source: sessionStorage.getItem('camp-src') });
       if (result.amountDue > 0 && result.paymentId) await this.router.navigate(['/app/pay', result.paymentId]);
-      else this.message.set(this.i18n.t('booked'));
+      else this.message.set(`${this.i18n.t('booked')} · ${when}`);
       await this.load();
     } catch (err) {
       this.error.set(this.i18n.error(err));

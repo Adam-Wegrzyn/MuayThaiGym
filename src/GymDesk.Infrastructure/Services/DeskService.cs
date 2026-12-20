@@ -7,7 +7,7 @@ public sealed class DashboardService(GymOps ops, ScheduleService schedule) : IDa
         ops.RequireStaff();
         var gym = await ops.RequireGymAsync(ct);
         var today = GymClock.Today(gym.TimeZoneId);
-        await SessionGenerator.EnsureAsync(ops.Db, gym, today, today, ct);
+        await SessionGenerator.EnsureAsync(ops.Db, gym, today, today.AddDays(14), ct);
         var closed = await ops.Db.ClosedDays.AnyAsync(d => d.GymId == gym.Id && d.Date == today, ct);
         var start = GymClock.LocalDayStartUtc(today, gym.TimeZoneId);
         var end = GymClock.LocalDayStartUtc(today.AddDays(1), gym.TimeZoneId);
@@ -38,7 +38,36 @@ public sealed class DashboardService(GymOps ops, ScheduleService schedule) : IDa
                 session.Capacity,
                 roster.Count,
                 session.TrainerId is Guid trainerId ? trainers.GetValueOrDefault(trainerId) : null,
-                roster));
+                roster,
+                GymClock.DateText(local.Date)));
+        }
+
+        var horizon = today.AddDays(14);
+        var horizonEnd = GymClock.LocalDayStartUtc(horizon.AddDays(1), gym.TimeZoneId);
+        var upcomingSessions = await ops.Db.ClassSessions.Where(s => s.GymId == gym.Id && s.StartsAtUtc >= start && s.StartsAtUtc < horizonEnd && s.Status == ClassSessionStatus.Scheduled)
+            .OrderBy(s => s.StartsAtUtc).ToListAsync(ct);
+        var upcomingIds = upcomingSessions.Select(s => s.Id).ToList();
+        var upcomingBookings = await ops.Db.Bookings.Where(b => b.ClassSessionId != null && upcomingIds.Contains(b.ClassSessionId.Value)
+            && b.Status != BookingStatus.Cancelled && b.Status != BookingStatus.NoShow).ToListAsync(ct);
+        var bookingStudentIds = upcomingBookings.Select(b => b.StudentId).Distinct().ToList();
+        var bookingNames = await ops.Db.Students.Where(s => bookingStudentIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.DisplayName, ct);
+        var classBookingsAhead = new List<ClassBookingDto>();
+        foreach (var session in upcomingSessions)
+        {
+            var local = GymClock.ToLocal(session.StartsAtUtc, gym.TimeZoneId);
+            templates.TryGetValue(session.ClassTemplateId, out var template);
+            foreach (var booking in upcomingBookings.Where(b => b.ClassSessionId == session.Id))
+            {
+                classBookingsAhead.Add(new ClassBookingDto(
+                    booking.Id,
+                    booking.StudentId is Guid studentId && bookingNames.TryGetValue(studentId, out var bookedName) ? bookedName : booking.GuestName ?? "—",
+                    template?.Name ?? "Class",
+                    template?.NameTh ?? "คลาส",
+                    GymClock.DateText(local.Date),
+                    GymClock.TimeText(local.Time),
+                    booking.PaymentStatus.ToString(),
+                    booking.AmountDue));
+            }
         }
 
         var privateRows = await schedule.PrivatesAsync(gym, today, today, ops.Current.IsTrainer ? ops.Current.TrainerId : null, ct);
@@ -52,8 +81,8 @@ public sealed class DashboardService(GymOps ops, ScheduleService schedule) : IDa
             return new TodayPrivateDto(row.Id, row.BookingId, row.TrainerName, row.TrainerId, row.StartTime, row.EndTime, row.Status, row.StudentName, pay?.Id, booking?.AmountDue ?? 0);
         }).ToList();
 
-        var horizon = today.AddDays(7);
-        var expiringPasses = await ops.Db.StudentPackages.Where(p => p.GymId == gym.Id && p.Status == StudentPackageStatus.Active && p.ExpiresOn != null && p.ExpiresOn >= today && p.ExpiresOn <= horizon).ToListAsync(ct);
+        var passHorizon = today.AddDays(7);
+        var expiringPasses = await ops.Db.StudentPackages.Where(p => p.GymId == gym.Id && p.Status == StudentPackageStatus.Active && p.ExpiresOn != null && p.ExpiresOn >= today && p.ExpiresOn <= passHorizon).ToListAsync(ct);
         var studentIds = expiringPasses.Select(p => p.StudentId).Distinct().ToList();
         var names = await ops.Db.Students.Where(s => studentIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s, ct);
         foreach (var pass in expiringPasses)
@@ -127,7 +156,8 @@ public sealed class DashboardService(GymOps ops, ScheduleService schedule) : IDa
             privates,
             expiring,
             unpaid,
-            rooms);
+            rooms,
+            classBookingsAhead);
     }
 
     public async Task<MonthReportDto> MonthAsync(int year, int month, CancellationToken ct)

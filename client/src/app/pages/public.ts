@@ -161,14 +161,15 @@ interface Checkout { passToken: string; amountDue: number; promptPayPayload: str
               @for (row of classesOn(); track row.id) {
                 <button class="slot" type="button" [disabled]="row.spotsLeft === 0" (click)="beginClass(row)">
                   <b>{{ row.startTime }}</b>
-                  <span>{{ i18n.lang() === 'th' ? row.nameTh : row.name }}<small>{{ row.trainerName }} · {{ i18n.t('spots') }} {{ row.spotsLeft }}</small></span>
+                  <span>{{ i18n.lang() === 'th' ? row.nameTh : row.name }}<small>{{ i18n.dmy(row.date) }} · {{ row.trainerName }} · {{ i18n.t('spots') }} {{ row.spotsLeft }}</small></span>
                   <em>{{ row.spotsLeft === 0 ? i18n.t('full') : i18n.t('book') }}</em>
                 </button>
               }
+              @if (!classesOn().length && !slotsOn().length) { <p class="empty">{{ i18n.t('empty') }}</p> }
               @for (slot of slotsOn(); track slot.id) {
                 <button class="slot private" type="button" (click)="beginPrivate(slot)">
                   <b>{{ slot.startTime }}</b>
-                  <span>{{ i18n.t('privates') }}<small>{{ slot.trainerName }}</small></span>
+                  <span>{{ i18n.t('privates') }}<small>{{ i18n.dmy(slot.date) }} · {{ slot.trainerName }}</small></span>
                   <em>{{ i18n.t('request') }}</em>
                 </button>
               }
@@ -263,6 +264,7 @@ interface Checkout { passToken: string; amountDue: number; promptPayPayload: str
           <button class="text-btn sheet-close" type="button" (click)="close()">{{ i18n.t('close') }}</button>
           @if (done(); as result) {
             <h2>{{ i18n.t('booked') }}</h2>
+            @if (bookedWhen()) { <p>{{ bookedWhen() }}</p> }
             @if (result.amountDue > 0) {
               <p>{{ i18n.t('unpaid') }}</p>
               <div class="money">{{ i18n.baht(result.amountDue) }}</div>
@@ -274,6 +276,20 @@ interface Checkout { passToken: string; amountDue: number; promptPayPayload: str
             <button class="btn ghost" type="button" (click)="close()">{{ i18n.t('close') }}</button>
           } @else {
             <h2>{{ sheetTitle() }}</h2>
+            @if (classDate) {
+              <label class="field">{{ i18n.t('classDate') }} <input type="date" [ngModel]="classDate" (ngModelChange)="pickClassDate($event)" [min]="firstDay()" [max]="lastDay()" /></label>
+              <p>{{ i18n.dmy(classDate) }}</p>
+              @if (classChoices().length) {
+                <label class="field">{{ i18n.t('classes') }}
+                  <select [ngModel]="classId || slotId" (ngModelChange)="pickClass($event)">
+                    @for (choice of classChoices(); track choice.id) {
+                      <option [value]="choice.id">{{ choice.label }}</option>
+                    }
+                  </select>
+                </label>
+              }
+              @if (whenLabel()) { <p>{{ whenLabel() }}</p> }
+            }
             <label class="field">{{ i18n.t('yourName') }} <input [(ngModel)]="name" /></label>
             <label class="field">{{ i18n.t('phone') }} <input [(ngModel)]="phone" inputmode="tel" /></label>
             <label class="field">{{ i18n.t('line') }} <input [(ngModel)]="line" /></label>
@@ -322,6 +338,7 @@ export class PublicPage implements OnDestroy {
   readonly done = signal<Checkout | null>(null);
   readonly busy = signal(false);
   readonly savedPass = signal(sessionStorage.getItem('camp-pass'));
+  readonly bookedWhen = signal('');
   readonly light = signal<PageImage | null>(null);
   readonly menu = signal(false);
   readonly showBookbar = signal(false);
@@ -336,8 +353,9 @@ export class PublicPage implements OnDestroy {
   checkIn = '';
   checkOut = '';
   period = 'Night';
-  private classId = '';
-  private slotId = '';
+  classId = '';
+  slotId = '';
+  classDate = '';
   private timer = 0;
 
   constructor() {
@@ -419,7 +437,8 @@ export class PublicPage implements OnDestroy {
   days(): string[] {
     const set = new Set<string>();
     for (const row of this.home()?.upcoming ?? []) set.add(row.date);
-    return [...set];
+    for (const row of this.home()?.slots ?? []) set.add(row.date);
+    return [...set].sort();
   }
   classesOn(): ClassRow[] { return (this.home()?.upcoming ?? []).filter((row) => row.date === this.selected() && row.status === 'Scheduled'); }
   slotsOn(): Slot[] { return (this.home()?.slots ?? []).filter((row) => row.date === this.selected()); }
@@ -487,8 +506,73 @@ export class PublicPage implements OnDestroy {
     this.auth.set(beginDemo(role));
     void this.router.navigateByUrl(role === 'student' ? '/app/me' : '/app/today');
   }
-  beginClass(row: ClassRow): void { this.reset(); this.classId = row.id; this.sheet.set(true); }
-  beginPrivate(slot: Slot): void { this.reset(); this.slotId = slot.id; this.sheet.set(true); }
+  beginClass(row: ClassRow): void {
+    this.reset();
+    this.classId = row.id;
+    this.classDate = row.date;
+    this.selected.set(row.date);
+    this.sheet.set(true);
+  }
+  beginPrivate(slot: Slot): void {
+    this.reset();
+    this.slotId = slot.id;
+    this.classDate = slot.date;
+    this.selected.set(slot.date);
+    this.sheet.set(true);
+  }
+  firstDay(): string { return this.days()[0] ?? this.classDate; }
+  lastDay(): string { const days = this.days(); return days[days.length - 1] ?? this.classDate; }
+  classChoices(): { id: string; label: string }[] {
+    if (this.slotId) {
+      return (this.home()?.slots ?? []).filter((row) => row.date === this.classDate).map((row) => ({
+        id: row.id, label: `${row.startTime} · ${row.trainerName}`,
+      }));
+    }
+    return this.classesOnDate(this.classDate).map((row) => ({
+      id: row.id,
+      label: `${row.startTime} · ${this.i18n.lang() === 'th' ? row.nameTh : row.name}`,
+    }));
+  }
+  classesOnDate(day: string): ClassRow[] {
+    return (this.home()?.upcoming ?? []).filter((row) => row.date === day && row.status === 'Scheduled' && row.spotsLeft > 0);
+  }
+  pickClassDate(day: string): void {
+    this.classDate = day;
+    this.error.set(null);
+    if (this.slotId) {
+      const slots = (this.home()?.slots ?? []).filter((row) => row.date === day);
+      const current = (this.home()?.slots ?? []).find((row) => row.id === this.slotId);
+      const match = slots.find((row) => row.startTime === current?.startTime) ?? slots[0];
+      if (!match) { this.slotId = ''; this.error.set(this.i18n.t('noClassDay')); return; }
+      this.slotId = match.id;
+      this.selected.set(day);
+      return;
+    }
+    const current = (this.home()?.upcoming ?? []).find((row) => row.id === this.classId);
+    const choices = this.classesOnDate(day);
+    const match = choices.find((row) => row.startTime === current?.startTime && row.name === current?.name) ?? choices[0];
+    if (!match) { this.classId = ''; this.error.set(this.i18n.t('noClassDay')); return; }
+    this.classId = match.id;
+    this.selected.set(day);
+  }
+  pickClass(id: string): void {
+    if (this.slotId) this.slotId = id;
+    else this.classId = id;
+    this.error.set(null);
+  }
+  whenLabel(): string {
+    if (this.classId) {
+      const row = (this.home()?.upcoming ?? []).find((item) => item.id === this.classId);
+      if (!row) return '';
+      return `${this.i18n.dmy(row.date)} · ${row.startTime} · ${this.i18n.lang() === 'th' ? row.nameTh : row.name}`;
+    }
+    if (this.slotId) {
+      const slot = (this.home()?.slots ?? []).find((item) => item.id === this.slotId);
+      if (!slot) return '';
+      return `${this.i18n.dmy(slot.date)} · ${slot.startTime} · ${slot.trainerName}`;
+    }
+    return '';
+  }
   beginPack(pack: Pack): void {
     this.reset();
     this.pack.set(pack);
@@ -520,8 +604,13 @@ export class PublicPage implements OnDestroy {
   }
 
   async submit(): Promise<void> {
+    if ((this.classId || this.slotId) && !this.whenLabel()) {
+      this.error.set(this.i18n.t('noClassDay'));
+      return;
+    }
     this.busy.set(true);
     this.error.set(null);
+    const when = this.whenLabel();
     const source = sessionStorage.getItem('camp-src');
     const guest = { displayName: this.name, phone: this.phone, lineId: this.line, source };
     try {
@@ -543,6 +632,7 @@ export class PublicPage implements OnDestroy {
       }
       sessionStorage.setItem('camp-pass', result.passToken);
       this.savedPass.set(result.passToken);
+      this.bookedWhen.set(when);
       this.done.set(result);
     } catch (err) {
       this.error.set(this.i18n.error(err));
@@ -557,6 +647,8 @@ export class PublicPage implements OnDestroy {
   private reset(): void {
     this.classId = '';
     this.slotId = '';
+    this.classDate = '';
+    this.bookedWhen.set('');
     this.pack.set(null);
     this.room.set(null);
     this.done.set(null);

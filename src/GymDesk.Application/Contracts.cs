@@ -183,7 +183,18 @@ public record TodayClassDto(
     int Capacity,
     int Booked,
     string? TrainerName,
-    List<TodayRosterDto> Roster);
+    List<TodayRosterDto> Roster,
+    string Date);
+
+public record ClassBookingDto(
+    Guid BookingId,
+    string StudentName,
+    string ClassName,
+    string ClassNameTh,
+    string Date,
+    string StartTime,
+    string PaymentStatus,
+    decimal AmountDue);
 
 public record TodayPrivateDto(
     Guid SlotId,
@@ -269,7 +280,8 @@ public record TodayDto(
     List<TodayPrivateDto> Privates,
     List<ExpiringPassDto> Expiring,
     List<UnpaidDto> Unpaid,
-    List<RoomDayDto> Rooms);
+    List<RoomDayDto> Rooms,
+    List<ClassBookingDto> ClassBookings);
 
 public record ScheduleClassDto(
     Guid Id,
@@ -283,7 +295,8 @@ public record ScheduleClassDto(
     int Booked,
     int SpotsLeft,
     string? TrainerName,
-    Guid? TrainerId);
+    Guid? TrainerId,
+    List<string> Guests);
 
 public record SchedulePrivateDto(
     Guid Id,

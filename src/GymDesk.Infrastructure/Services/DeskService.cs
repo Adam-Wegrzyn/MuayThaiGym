@@ -100,7 +100,10 @@ public sealed class DashboardService(GymOps ops, ScheduleService schedule) : IDa
             var stay = stays.FirstOrDefault(s => s.RoomId == room.Id);
             return new RoomDayDto(room.Id, room.Name, room.NameTh, room.Type.ToString(), stay is null ? "free" : "occupied",
                 stay is null ? null : stayNames.GetValueOrDefault(stay.StudentId), stay is null ? null : GymClock.DateText(stay.CheckOutDate),
-                stay?.Id);
+                stay?.Id,
+                stay is null ? null : GymClock.DateText(stay.CheckInDate),
+                stay?.Price,
+                stay?.PaymentStatus.ToString());
         }).ToList();
 
         var monthStart = new DateOnly(today.Year, today.Month, 1);

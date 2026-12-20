@@ -224,7 +224,10 @@ public record RoomDayDto(
     string State,
     string? GuestName,
     string? Until,
-    Guid? StayId);
+    Guid? StayId,
+    string? CheckIn,
+    decimal? Price,
+    string? PaymentStatus);
 
 public record MonthWeekDto(int From, int To, decimal Amount);
 

@@ -14,7 +14,7 @@ interface Today {
   privates: PrivateRow[];
   expiring: { studentId: string; studentName: string; packageName?: string | null; packageNameTh: string; expiresOn: string; sessionsRemaining: number | null }[];
   unpaid: { paymentId: string; studentName: string; description: string; amount: number; roomBookingId?: string | null; bookingId?: string | null }[];
-  rooms: { roomId: string; name: string; nameTh: string; state: string; guestName: string | null; until: string | null; stayId?: string | null }[];
+  rooms: { roomId: string; name: string; nameTh: string; state: string; guestName: string | null; until: string | null; stayId?: string | null; checkIn?: string | null; price?: number | null; paymentStatus?: string | null }[];
 }
 
 @Component({
@@ -113,7 +113,10 @@ interface Today {
       @for (room of day.rooms; track room.roomId) {
         <article class="card room">
           <h2>{{ i18n.lang() === 'th' && room.nameTh ? room.nameTh : room.name }}</h2>
-          <p>{{ room.state === 'occupied' ? (room.guestName + ' · ' + i18n.t('until') + ' ' + i18n.dmy(room.until)) : i18n.t('available') }}</p>
+          <p>{{ room.state === 'occupied' ? (room.guestName + ' · ' + i18n.dmy(room.checkIn) + ' – ' + i18n.dmy(room.until)) : i18n.t('available') }}</p>
+          @if (room.state === 'occupied' && room.price != null) {
+            <p>{{ i18n.baht(room.price) }} · {{ room.paymentStatus === 'Paid' ? i18n.t('paid') : i18n.t('unpaid') }}</p>
+          }
           @if (auth.role() === 'Owner' && room.stayId) {
             <button class="btn ghost" type="button" (click)="removeStay(room.stayId)">{{ i18n.t('removeBooking') }}</button>
           }

@@ -146,6 +146,7 @@ const dict: Record<string, Record<Lang, string>> = {
   checkOutDate: { th: 'วันออก', en: 'Check out' },
   empty: { th: 'ยังไม่มีรายการ', en: 'Nothing here yet' },
   loading: { th: 'กำลังโหลด', en: 'Loading' },
+  tryAgain: { th: 'ลองอีกครั้ง', en: 'Try again' },
   scan: { th: 'สแกนด้วยแอปธนาคาร', en: 'Scan with a banking app' },
   seePass: { th: 'ดูบัตรของฉัน', en: 'See my pass' },
   booked: { th: 'จองแล้ว', en: 'Booked' },

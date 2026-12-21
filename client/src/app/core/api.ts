@@ -53,7 +53,25 @@ export class Api {
     if (init.body) headers['Content-Type'] = 'application/json';
     const token = this.auth.token();
     if (token) headers['Authorization'] = `Bearer ${token}`;
-    return fetch(path, { ...init, headers }).then((response) => this.interpret(path, method, init.body, response));
+    return this.fetchReady(path, { ...init, headers }, method).then((response) => this.interpret(path, method, init.body, response));
+  }
+
+  private async fetchReady(path: string, init: RequestInit, method: string): Promise<Response> {
+    const attempts = method === 'GET' ? 4 : 1;
+    let last: Response | null = null;
+    for (let attempt = 0; attempt < attempts; attempt++) {
+      try {
+        const response = await fetch(path, init);
+        const type = response.headers.get('content-type') ?? '';
+        const retry = response.status >= 500 || (response.status !== 204 && !type.includes('json') && !response.ok);
+        if (!retry || attempt === attempts - 1) return response;
+        last = response;
+      } catch (err) {
+        if (attempt === attempts - 1) throw err;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 700 * (attempt + 1)));
+    }
+    return last ?? fetch(path, init);
   }
 
   private async interpret<T>(path: string, method: string, rawBody: BodyInit | null | undefined, response: Response): Promise<T> {

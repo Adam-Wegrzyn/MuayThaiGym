@@ -42,7 +42,11 @@ interface Checkout { passToken: string; amountDue: number; promptPayPayload: str
           </nav>
         }
       </header>
-      @if (error() && !page()) { <div class="banner">{{ error() }}</div> }
+      @if (error() && !page()) {
+        <div class="banner">{{ error() }}</div>
+        <button class="btn" type="button" (click)="load()">{{ i18n.t('tryAgain') }}</button>
+      }
+      @if (!page() && !error()) { <p class="empty">{{ i18n.t('loading') }}</p> }
       @if (isDemo && api.desk() && !hasHero()) {
         <section class="demo-switch">
           <p class="kicker">Demo</p>
@@ -664,7 +668,8 @@ export class PublicPage implements OnDestroy {
     this.done.set(null);
     this.error.set(null);
   }
-  private async load(): Promise<void> {
+  async load(): Promise<void> {
+    this.error.set(null);
     try {
       const [page, home] = await Promise.all([
         this.api.get<GymPage>(`/api/public/${this.slug}/page`),

@@ -138,7 +138,7 @@ interface Checkout { passToken: string; amountDue: number; promptPayPayload: str
                 <article class="card room">
                   @if (room.photo) {
                     <img class="card-photo" [src]="room.photo" [alt]="room.name" />
-                  } @else if (photos(section)[i] || photos(section)[0]; as shot) {
+                  } @else if (roomShot(section, room, i); as shot) {
                     <img class="card-photo" [src]="shot.url" [alt]="shot.altText" [style.object-position]="focus(shot)" />
                   }
                   <h2>{{ i18n.lang() === 'th' && room.nameTh ? room.nameTh : room.name }}</h2>
@@ -385,6 +385,16 @@ export class PublicPage implements OnDestroy {
   }
 
   photos(section: PageSection): PageImage[] { return section.images.filter((image) => image.url); }
+  roomShot(section: PageSection, room: Room, index: number): PageImage | null {
+    const shots = this.photos(section);
+    const label = `${room.name} ${room.nameTh ?? ''}`.toLowerCase();
+    const file = room.type === 'Dorm' || label.includes('dorm') ? 'room-dorm'
+      : label.includes('fan') || room.type === 'Shared' ? 'room-fan'
+      : label.includes('bungalow') ? 'room-bungalow'
+      : label.includes('private') || label.includes('fan') ? 'room-private'
+      : '';
+    return shots.find((shot) => file && shot.url.includes(file)) ?? shots[index] ?? shots[0] ?? null;
+  }
   heroShot(section: PageSection): PageImage | null {
     const list = this.photos(section);
     return list.length ? list[this.heroIndex() % list.length] : null;

@@ -137,7 +137,10 @@ public sealed class PageService(GymOps ops, IFileStorage files) : IPageService
     private async Task EnsureAsync(Gym gym, CancellationToken ct)
     {
         if (await ops.Db.PageSections.AnyAsync(s => s.GymId == gym.Id, ct))
+        {
+            await FillStarterPhotosAsync(gym, ct);
             return;
+        }
         var starter = new (string Type, string Title, string TitleTh, string Body, string BodyTh, string Json)[]
         {
             ("hero", "Train Muay Thai in Bangkok", "ฝึกมวยไทยในกรุงเทพฯ", "Small classes. A bed if you want to stay.", "คลาสไม่ใหญ่ มีที่พักถ้าอยากอยู่", """{"chips":["Beginners welcome","Morning and afternoon","Stay on site"],"chipsTh":["มือใหม่มาได้","เช้าและบ่าย","พักในค่าย"]}"""),
@@ -159,7 +162,77 @@ public sealed class PageService(GymOps ops, IFileStorage files) : IPageService
                 Title = item.Title, TitleTh = item.TitleTh, Body = item.Body, BodyTh = item.BodyTh, SettingsJson = item.Json
             });
         await ops.Db.SaveChangesAsync(ct);
+        await FillStarterPhotosAsync(gym, ct);
     }
+
+    private async Task FillStarterPhotosAsync(Gym gym, CancellationToken ct)
+    {
+        if (gym.Slug != "muay-thai-gym")
+            return;
+
+        var sections = await ops.Db.PageSections.Include(s => s.Images).Where(s => s.GymId == gym.Id).ToListAsync(ct);
+        var added = false;
+        foreach (var section in sections)
+        {
+            if (section.Images.Count > 0 || !StarterPhotos.TryGetValue(section.TemplateType, out var photos))
+                continue;
+            var order = 1;
+            foreach (var photo in photos)
+            {
+                ops.Db.PageImages.Add(new GymPageImage
+                {
+                    GymId = gym.Id,
+                    SectionId = section.Id,
+                    SortOrder = order++,
+                    BlobUrl = photo.Url,
+                    FocusX = photo.FocusX,
+                    FocusY = photo.FocusY,
+                    AltText = photo.Alt
+                });
+                added = true;
+            }
+        }
+        if (added)
+            await ops.Db.SaveChangesAsync(ct);
+    }
+
+    private static readonly Dictionary<string, (string Url, double FocusX, double FocusY, string Alt)[]> StarterPhotos = new()
+    {
+        ["hero"] = [("/photos/kontong-3.jpg", 48, 46, "The ring at Kontong Muay Thai")],
+        ["split"] = [("/photos/kontong-4.jpg", 62, 48, "Pad work at Kontong")],
+        ["packages"] =
+        [
+            ("/photos/kontong-2.jpg", 50, 40, "Training in the Kontong ring"),
+            ("/photos/kontong-4.jpg", 62, 48, "Pad work at Kontong"),
+            ("/photos/kontong-1.jpg", 40, 42, "Class on the mats"),
+            ("/photos/kontong-5.jpg", 50, 46, "Kontong ring"),
+            ("/photos/kontong-6.jpg", 50, 55, "Heavy bags at the gym door"),
+            ("/photos/kontong-3.jpg", 48, 46, "The gym floor")
+        ],
+        ["rooms"] =
+        [
+            ("/photos/room-bungalow.jpg", 72, 78, "Wooden bungalow bedroom"),
+            ("/photos/room-private.jpg", 50, 68, "Private room with two beds"),
+            ("/photos/room-fan.jpg", 42, 48, "Guest room with a ceiling fan"),
+            ("/photos/room-dorm.jpg", 42, 48, "Dorm room with bunk beds")
+        ],
+        ["trainers"] =
+        [
+            ("/photos/coach-a.jpg", 50, 16, "Fighter in the gym"),
+            ("/photos/knee.jpg", 68, 20, "Coach holding a belly pad"),
+            ("/photos/pads-indoor.jpg", 18, 28, "Fighter throwing a kick")
+        ],
+        ["gallery"] =
+        [
+            ("/photos/kontong-1.jpg", 40, 42, "Class on the mats"),
+            ("/photos/kontong-2.jpg", 50, 40, "Training in the Kontong ring"),
+            ("/photos/kontong-3.jpg", 48, 46, "The gym floor and ring"),
+            ("/photos/kontong-4.jpg", 62, 48, "Pad work at Kontong"),
+            ("/photos/kontong-5.jpg", 50, 46, "Kontong ring"),
+            ("/photos/kontong-6.jpg", 50, 55, "Heavy bags at the gym door")
+        ],
+        ["dtv"] = [("/photos/kontong-5.jpg", 50, 46, "Kontong ring")]
+    };
 
     private async Task<PublicPageDto> BuildAsync(Gym gym, bool owner, CancellationToken ct)
     {
@@ -182,7 +255,9 @@ public sealed class PageService(GymOps ops, IFileStorage files) : IPageService
         image.Id, image.SortOrder, Url(image.BlobUrl), image.FocusX, image.FocusY, image.AltText);
 
     private static string Url(string blob) =>
-        blob.StartsWith("data:", StringComparison.Ordinal) || blob.StartsWith("http", StringComparison.Ordinal) ? blob : "/api/public/media/" + blob;
+        blob.StartsWith("data:", StringComparison.Ordinal) || blob.StartsWith("http", StringComparison.Ordinal) || blob.StartsWith("/photos/", StringComparison.Ordinal)
+            ? blob
+            : "/api/public/media/" + blob;
 
     private async Task<Gym> GymAsync(string slug, CancellationToken ct) =>
         await ops.Db.Gyms.FirstOrDefaultAsync(g => g.Slug == slug && g.IsActive, ct)

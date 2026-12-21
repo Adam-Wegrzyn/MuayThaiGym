@@ -125,7 +125,7 @@ Optional: `SQL_PROD_CONNECTION` if you do not want the job to read `prodConnecti
 
 1. Open https://muaythaigym-app.azurewebsites.net and sign in with the owner email.
 2. In Gym settings, set the real phone, LINE, and PromptPay. The database starts with those empty.
-3. Upload room photos. The starter pictures are not copied into the live database.
+3. The live page starts with the same Kontong and room photos as the demo. Replace any of them from the gym page editor.
 4. Add the trainers. The live database does not include the demo coaches or the demo students.
 
 ## Local database

@@ -122,6 +122,14 @@ public class ScheduleController(IScheduleService schedule) : ControllerBase
         await schedule.RemoveClosedDayAsync(id, ct);
         return NoContent();
     }
+
+    [Authorize(Roles = "Owner")]
+    [HttpPost("sessions/{id:guid}/cancel")]
+    public async Task<IActionResult> CancelSession(Guid id, CancellationToken ct)
+    {
+        await schedule.CancelSessionAsync(id, ct);
+        return NoContent();
+    }
 }
 
 [ApiController]

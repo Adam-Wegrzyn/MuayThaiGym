@@ -19,10 +19,11 @@ interface Schedule { classes: ClassRow[]; privates: PrivateRow[]; rooms: RoomRow
       <h1>{{ i18n.t('schedule') }}</h1>
       <button class="lang" type="button" (click)="mode.set(mode() === 'day' ? 'week' : 'day')">{{ mode() === 'day' ? i18n.t('week') : i18n.t('day') }}</button>
     </div>
+    @if (classError() && errorAt() === 'day') { <div class="banner">{{ classError() }}</div> }
     @if (mode() === 'day') {
       <div class="days">
         @for (day of days(); track day) {
-          <button class="chip" type="button" [class.on]="day === selected()" (click)="selected.set(day)">{{ i18n.weekday(day) }} {{ i18n.dmy(day).slice(0, 5) }}</button>
+          <button class="chip" type="button" [class.on]="day === selected()" (click)="selected.set(day); classError.set(null)">{{ i18n.weekday(day) }} {{ i18n.dmy(day).slice(0, 5) }}</button>
         }
       </div>
     }
@@ -33,6 +34,9 @@ interface Schedule { classes: ClassRow[]; privates: PrivateRow[]; rooms: RoomRow
           <b>{{ row.time }}</b>
           <span>{{ row.title }}<small>{{ i18n.dmy(day) }} · {{ row.detail }}</small></span>
         </article>
+        @if (auth.role() === 'Owner' && row.kind === 'class') {
+          <button class="btn ghost" type="button" (click)="removeSession(row.id)">{{ i18n.t('removeClass') }}</button>
+        }
         @for (guest of row.guests; track guest) {
           <p class="muted">{{ guest }} · {{ i18n.dmy(day) }} · {{ row.time }}</p>
         }
@@ -44,7 +48,7 @@ interface Schedule { classes: ClassRow[]; privates: PrivateRow[]; rooms: RoomRow
         <article class="card">
           <h2>{{ i18n.lang() === 'th' ? row.nameTh : row.name }}</h2>
           <p>{{ weekdayName(row.dayOfWeek) }} · {{ row.localStartTime }} · {{ row.durationMinutes }} {{ i18n.t('minutes') }} · {{ row.capacity }} {{ i18n.t('places') }}</p>
-          <button class="btn ghost" type="button" (click)="toggle(row)">{{ row.isActive ? i18n.t('classOff') : i18n.t('classOn') }}</button>
+          <button class="btn ghost" type="button" (click)="toggle(row)">{{ row.isActive ? i18n.t('removeClass') : i18n.t('classOn') }}</button>
         </article>
       }
       <label class="field">{{ i18n.t('yourName') }} <input [(ngModel)]="className" /></label>
@@ -57,7 +61,7 @@ interface Schedule { classes: ClassRow[]; privates: PrivateRow[]; rooms: RoomRow
       <label class="field">{{ i18n.t('minutes') }} <input type="number" [(ngModel)]="classMinutes" /></label>
       <label class="field">{{ i18n.t('places') }} <input type="number" [(ngModel)]="classPlaces" /></label>
       <button class="btn ink" type="button" (click)="addClass()">{{ i18n.t('addClass') }}</button>
-      @if (classError()) { <div class="banner">{{ classError() }}</div> }
+      @if (classError() && errorAt() === 'week') { <div class="banner">{{ classError() }}</div> }
     }
     <p class="section-title">{{ i18n.t('rooms') }}</p>
     @for (room of data()?.rooms ?? []; track room.id) {
@@ -82,6 +86,7 @@ export class SchedulePage {
   readonly saved = signal(false);
   readonly templates = signal<ClassTemplate[]>([]);
   readonly classError = signal<string | null>(null);
+  readonly errorAt = signal<'day' | 'week'>('day');
   closed = '';
   reason = '';
   className = '';
@@ -136,6 +141,7 @@ export class SchedulePage {
   }
 
   async addClass(): Promise<void> {
+    this.errorAt.set('week');
     this.classError.set(null);
     try {
       await this.api.post('/api/schedule/templates', {
@@ -149,10 +155,24 @@ export class SchedulePage {
     }
   }
 
-  async toggle(row: ClassTemplate): Promise<void> {
+  async removeSession(id: string): Promise<void> {
+    if (!confirm(this.i18n.t('removeClassAsk'))) return;
+    this.errorAt.set('day');
     this.classError.set(null);
     try {
-      await this.api.put(`/api/schedule/templates/${row.id}`, {
+      await this.api.post(`/api/schedule/sessions/${id}/cancel`);
+      await this.load();
+    } catch (err) {
+      this.classError.set(this.i18n.error(err));
+    }
+  }
+
+  async toggle(row: ClassTemplate): Promise<void> {
+    if (row.isActive && !confirm(this.i18n.t('removeWeeklyAsk'))) return;
+    this.errorAt.set('week');
+    this.classError.set(null);
+    try {
+      await this.api.put(`/api/schedule/templates/${encodeURIComponent(row.id)}`, {
         name: row.name, nameTh: row.nameTh, dayOfWeek: row.dayOfWeek, localStartTime: row.localStartTime,
         durationMinutes: row.durationMinutes, capacity: row.capacity, trainerId: row.trainerId, isActive: !row.isActive,
       });

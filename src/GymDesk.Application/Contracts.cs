@@ -634,6 +634,7 @@ public interface IScheduleService
     Task<List<ClosedDayDto>> ClosedDaysAsync(CancellationToken ct);
     Task<ClosedDayDto> AddClosedDayAsync(ClosedDayWrite request, CancellationToken ct);
     Task RemoveClosedDayAsync(Guid id, CancellationToken ct);
+    Task CancelSessionAsync(Guid id, CancellationToken ct);
 }
 
 public interface IBookingService

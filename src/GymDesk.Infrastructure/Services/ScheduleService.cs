@@ -55,6 +55,14 @@ public sealed class ScheduleService(GymOps ops) : IScheduleService
             template.NameTh = template.Name;
         var closed = (await ops.Db.ClosedDays.Where(d => d.GymId == gym.Id).Select(d => d.Date).ToListAsync(ct)).ToHashSet();
         var future = await ops.Db.ClassSessions.Where(s => s.ClassTemplateId == template.Id && s.StartsAtUtc >= DateTime.UtcNow).ToListAsync(ct);
+        if (!template.IsActive)
+        {
+            var futureIds = future.Select(s => s.Id).ToList();
+            var booked = await ops.Db.Bookings.AnyAsync(b => b.ClassSessionId != null && futureIds.Contains(b.ClassSessionId.Value)
+                && (b.Status == BookingStatus.Pending || b.Status == BookingStatus.Confirmed || b.Status == BookingStatus.Completed), ct);
+            if (booked)
+                throw new AppException("class_busy", "Someone is booked into this class. Remove that booking first.");
+        }
         foreach (var session in future)
         {
             var localDay = GymClock.ToLocal(session.StartsAtUtc, gym.TimeZoneId).Date;
@@ -124,11 +132,25 @@ public sealed class ScheduleService(GymOps ops) : IScheduleService
         await SessionGenerator.EnsureAsync(ops.Db, gym, day.Date, day.Date, ct);
     }
 
+    public async Task CancelSessionAsync(Guid id, CancellationToken ct)
+    {
+        ops.RequireOwner();
+        var gym = await ops.RequireGymAsync(ct);
+        var session = await ops.Db.ClassSessions.FirstOrDefaultAsync(s => s.Id == id && s.GymId == gym.Id, ct)
+            ?? throw new AppException("not_found", "Class not found.", 404);
+        var booked = await ops.Db.Bookings.AnyAsync(b => b.ClassSessionId == session.Id
+            && (b.Status == BookingStatus.Pending || b.Status == BookingStatus.Confirmed || b.Status == BookingStatus.Completed), ct);
+        if (booked)
+            throw new AppException("class_busy", "Someone is booked into this class. Remove that booking first.");
+        session.Status = ClassSessionStatus.Cancelled;
+        await ops.Db.SaveChangesAsync(ct);
+    }
+
     private async Task<List<ScheduleClassDto>> ClassesAsync(Gym gym, DateOnly from, DateOnly to, CancellationToken ct)
     {
         var start = GymClock.LocalDayStartUtc(from, gym.TimeZoneId);
         var end = GymClock.LocalDayStartUtc(to.AddDays(1), gym.TimeZoneId);
-        var sessions = await ops.Db.ClassSessions.Where(s => s.GymId == gym.Id && s.StartsAtUtc >= start && s.StartsAtUtc < end).OrderBy(s => s.StartsAtUtc).ToListAsync(ct);
+        var sessions = await ops.Db.ClassSessions.Where(s => s.GymId == gym.Id && s.StartsAtUtc >= start && s.StartsAtUtc < end && s.Status == ClassSessionStatus.Scheduled).OrderBy(s => s.StartsAtUtc).ToListAsync(ct);
         var ids = sessions.Select(s => s.Id).ToList();
         var bookings = await ops.Db.Bookings.Where(b => b.ClassSessionId != null && ids.Contains(b.ClassSessionId.Value)
             && (b.Status == BookingStatus.Pending || b.Status == BookingStatus.Confirmed || b.Status == BookingStatus.Completed)).ToListAsync(ct);

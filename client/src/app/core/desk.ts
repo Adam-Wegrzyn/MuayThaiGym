@@ -896,7 +896,8 @@ export function deskHandle(path: string, method: string, rawBody: BodyInit | nul
   if (method === 'GET' && url.pathname === '/api/schedule') return schedule(db, url);
   if (method === 'GET' && url.pathname === '/api/schedule/templates') return classTemplates(db);
   if (method === 'POST' && url.pathname === '/api/schedule/templates') return saveTemplate(db, null, JSON.parse(String(rawBody ?? '{}')));
-  if (method === 'PUT' && url.pathname.startsWith('/api/schedule/templates/')) return saveTemplate(db, parts[3], JSON.parse(String(rawBody ?? '{}')));
+  if (method === 'PUT' && url.pathname.startsWith('/api/schedule/templates/')) return saveTemplate(db, decodeURIComponent(url.pathname.slice('/api/schedule/templates/'.length)), JSON.parse(String(rawBody ?? '{}')));
+  if (method === 'POST' && /\/api\/schedule\/sessions\/[^/]+\/cancel$/.test(url.pathname)) return cancelSession(db, parts[3]);
   if (method === 'POST' && url.pathname === '/api/schedule/closed-days') {
     db.closed.push({ id: id('closed'), date: body['date'], reason: body['reason'] ?? '' });
     save(db);
@@ -1109,6 +1110,11 @@ function saveTemplate(db: Db, templateId: string | null, raw: Record<string, unk
     row.isActive = isActive;
   }
   const end = addMinutes(localStartTime, durationMinutes);
+  if (!row.isActive) {
+    const booked = db.sessions.some((item) => item.name === row!.name && item.start === localStartTime && item.status !== 'Cancelled'
+      && db.bookings.some((booking) => booking.sessionId === item.id && booking.status !== 'Cancelled'));
+    if (booked) fail('class_busy');
+  }
   for (let offset = 0; offset <= 14; offset++) {
     const date = addDays(today(), offset);
     if (new Date(`${date}T12:00:00+07:00`).getDay() !== row.dayOfWeek) continue;
@@ -1137,13 +1143,22 @@ function addMinutes(start: string, minutes: number): string {
   return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
 }
 
+function cancelSession(db: Db, sessionId: string) {
+  const row = db.sessions.find((item) => item.id === sessionId);
+  if (!row) fail('not_found');
+  if (db.bookings.some((item) => item.sessionId === row.id && item.status !== 'Cancelled')) fail('class_busy');
+  row.status = 'Cancelled';
+  save(db);
+  return {};
+}
+
 function schedule(db: Db, url: URL) {
   const from = url.searchParams.get('from') ?? today();
   const to = url.searchParams.get('to') ?? addDays(from, 6);
   const taken = (sessionId: string) => db.bookings.filter((row) => row.sessionId === sessionId && row.status !== 'Cancelled').length;
   return {
     from, to,
-    classes: db.sessions.filter((row) => row.date >= from && row.date <= to).map((row) => ({
+    classes: db.sessions.filter((row) => row.date >= from && row.date <= to && row.status !== 'Cancelled').map((row) => ({
       id: row.id, date: row.date, startTime: row.start, endTime: row.end, name: row.name, nameTh: row.nameTh, status: row.status,
       booked: taken(row.id), capacity: row.capacity, trainerName: row.trainerName,
       guests: db.bookings.filter((item) => item.sessionId === row.id && item.status !== 'Cancelled').map((item) => nameOf(db, item.studentId)),

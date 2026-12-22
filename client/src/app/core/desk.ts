@@ -545,7 +545,7 @@ function home(db: Db) {
 }
 
 function ensureStudent(db: Db, name: string, phone: string, lineId?: string, email?: string): Student {
-  const found = db.students.find((row) => row.phone === phone);
+  const found = db.students.find((row) => row.phone === phone && row.displayName.trim().toLowerCase() === name.trim().toLowerCase());
   if (found) return found;
   const created = student(id('s'), name, phone, lineId ?? '', email ?? '', null, id('token'));
   db.students.push(created);

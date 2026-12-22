@@ -100,7 +100,8 @@ public sealed class GymOps(GymDeskDbContext db, ICurrentUser current, Billing bi
             throw new AppException("name_phone", "Name and phone are required.");
 
         var trimmedPhone = phone.Trim();
-        var found = await Db.Students.FirstOrDefaultAsync(s => s.GymId == gym.Id && s.Phone == trimmedPhone, ct);
+        var trimmedName = name.Trim();
+        var found = await Db.Students.FirstOrDefaultAsync(s => s.GymId == gym.Id && s.Phone == trimmedPhone && s.DisplayName == trimmedName, ct);
         if (found is not null)
         {
             if (!string.IsNullOrWhiteSpace(line))
@@ -113,7 +114,7 @@ public sealed class GymOps(GymDeskDbContext db, ICurrentUser current, Billing bi
         var student = new Student
         {
             GymId = gym.Id,
-            DisplayName = name.Trim(),
+            DisplayName = trimmedName,
             Phone = trimmedPhone,
             LineId = string.IsNullOrWhiteSpace(line) ? null : line.Trim(),
             Email = string.IsNullOrWhiteSpace(email) ? null : email.Trim(),

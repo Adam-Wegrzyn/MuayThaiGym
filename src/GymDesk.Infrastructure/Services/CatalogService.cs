@@ -22,11 +22,20 @@ public sealed class PackageService(GymOps ops) : IPackageService
         if (id is null)
             ops.Db.Packages.Add(package);
 
-        package.Name = request.Name.Trim();
-        package.NameTh = request.NameTh.Trim();
+        package.Name = (request.Name ?? "").Trim();
+        package.NameTh = (request.NameTh ?? "").Trim();
+        if (package.Name.Length == 0 && package.NameTh.Length == 0)
+            throw new AppException("invalid_value", "A package needs a name.");
+        if (package.Name.Length == 0)
+            package.Name = package.NameTh;
+        if (package.NameTh.Length == 0)
+            package.NameTh = package.Name;
         package.Description = request.Description?.Trim();
         package.DescriptionTh = request.DescriptionTh?.Trim();
-        package.Kind = Fields.EnumOf<PackageKind>(request.Kind);
+        if (!string.IsNullOrWhiteSpace(request.Kind))
+            package.Kind = Fields.EnumOf<PackageKind>(request.Kind);
+        else if (id is null)
+            package.Kind = PackageKind.Sessions;
         package.SessionCount = request.SessionCount;
         package.DurationDays = request.DurationDays;
         package.IncludesAccommodation = request.IncludesAccommodation;
@@ -35,18 +44,18 @@ public sealed class PackageService(GymOps ops) : IPackageService
         package.SortOrder = request.SortOrder;
         package.DtvEligible = request.DtvEligible;
         package.SessionsPerWeek = request.SessionsPerWeek;
-        ops.Db.PackageTierPrices.RemoveRange(package.TierPrices);
-        package.TierPrices.Clear();
         foreach (var tier in request.TierPrices ?? [])
         {
-            package.TierPrices.Add(new PackageTierPrice
+            if (tier.PriceTierId == Guid.Empty)
+                continue;
+            var row = package.TierPrices.FirstOrDefault(item => item.PriceTierId == tier.PriceTierId);
+            if (row is null)
             {
-                GymId = gym.Id,
-                PackageId = package.Id,
-                PriceTierId = tier.PriceTierId,
-                Mode = Fields.EnumOf<PricingMode>(tier.Mode),
-                Amount = tier.Amount
-            });
+                row = new PackageTierPrice { GymId = gym.Id, PackageId = package.Id, PriceTierId = tier.PriceTierId };
+                package.TierPrices.Add(row);
+            }
+            row.Mode = string.IsNullOrWhiteSpace(tier.Mode) ? PricingMode.FixedPrice : Fields.EnumOf<PricingMode>(tier.Mode);
+            row.Amount = tier.Amount;
         }
 
         await ops.Db.SaveChangesAsync(ct);
@@ -325,20 +334,18 @@ public sealed class RoomService(GymOps ops) : IRoomService
         var room = await ops.Db.Rooms.Include(r => r.TierPrices).FirstOrDefaultAsync(r => r.Id == request.RoomId && r.GymId == gym.Id && r.IsActive, ct)
             ?? throw new AppException("not_found", "Room not found.", 404);
         var student = await ops.ResolveStudentAsync(gym, request.StudentId, request.DisplayName, request.Phone, request.LineId, request.Email, slug is null, ct);
-        var period = Fields.EnumOf<RatePeriod>(request.Period);
         var checkIn = Fields.Date(request.CheckIn);
         var checkOut = Fields.Date(request.CheckOut);
-        var unit = period switch
-        {
-            RatePeriod.Week => room.PublicPricePerWeek,
-            RatePeriod.Month => room.PublicPricePerMonth,
-            _ => room.PublicPricePerNight
-        };
-        var tierRow = student.PriceTierId is Guid tierId
+        var nights = checkOut.DayNumber - checkIn.DayNumber;
+        var period = nights >= 30 && room.PublicPricePerMonth > 0 ? RatePeriod.Month : RatePeriod.Night;
+        var unit = period == RatePeriod.Month ? room.PublicPricePerMonth : room.PublicPricePerNight;
+        var tierRow = slug is null && student.PriceTierId is Guid tierId
             ? room.TierPrices.FirstOrDefault(t => t.PriceTierId == tierId && t.Period == period)
             : null;
         var (unitPrice, applied, tierName) = await ops.ResolveAsync(gym.Id, unit, student.PriceTierId, tierRow?.Mode, tierRow?.Amount, tierRow is not null, ct);
-        var total = Pricing.RoomTotal(unitPrice, period, checkIn, checkOut);
+        var nightPrice = period == RatePeriod.Night ? unitPrice : room.PublicPricePerNight;
+        var monthPrice = period == RatePeriod.Month ? unitPrice : room.PublicPricePerMonth;
+        var total = Pricing.StayTotal(nightPrice, monthPrice, checkIn, checkOut);
         var stay = await ops.ReserveRoomAsync(gym, room, student, checkIn, checkOut, total, applied, tierName, period, null, false, request.Source, ct);
         Payment? payment = null;
         if (total > 0)

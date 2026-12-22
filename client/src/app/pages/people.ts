@@ -124,8 +124,7 @@ interface RoomEdit { id: string; name: string; nameTh: string; type: string; sor
         <label class="field">{{ i18n.t('nameEn') }} <input [(ngModel)]="room.name" /></label>
         <label class="field">{{ i18n.t('nameTh') }} <input [(ngModel)]="room.nameTh" /></label>
         <label class="field">{{ i18n.t('perNight') }} <input type="number" [(ngModel)]="room.publicPricePerNight" /></label>
-        <label class="field">{{ i18n.t('perWeek') }} <input type="number" [(ngModel)]="room.publicPricePerWeek" /></label>
-        <label class="field">{{ i18n.t('perMonth') }} <input type="number" [(ngModel)]="room.publicPricePerMonth" /></label>
+        <label class="field">{{ i18n.t('priceMonth') }} <input type="number" [(ngModel)]="room.publicPricePerMonth" /></label>
         <label class="field">{{ i18n.t('beds') }} <input type="number" min="1" [(ngModel)]="room.capacity" /></label>
         <label class="checkline"><input type="checkbox" [(ngModel)]="room.isActive" [disabled]="room.occupied && room.isActive" /> {{ i18n.t('showOnPage') }}</label>
         @if (room.occupied) { <p class="muted">{{ i18n.t('roomBusy') }}</p> }
@@ -140,8 +139,7 @@ interface RoomEdit { id: string; name: string; nameTh: string; type: string; sor
       <label class="field">{{ i18n.t('nameEn') }} <input [(ngModel)]="draft.name" /></label>
       <label class="field">{{ i18n.t('nameTh') }} <input [(ngModel)]="draft.nameTh" /></label>
       <label class="field">{{ i18n.t('perNight') }} <input type="number" [(ngModel)]="draft.night" /></label>
-      <label class="field">{{ i18n.t('perWeek') }} <input type="number" [(ngModel)]="draft.week" /></label>
-      <label class="field">{{ i18n.t('perMonth') }} <input type="number" [(ngModel)]="draft.month" /></label>
+      <label class="field">{{ i18n.t('priceMonth') }} <input type="number" [(ngModel)]="draft.month" /></label>
       <label class="field">{{ i18n.t('beds') }} <input type="number" min="1" [(ngModel)]="draft.beds" /></label>
       <button class="btn" type="button" (click)="add()">{{ i18n.t('addRoom') }}</button>
       @if (savedId() === 'new') { <div class="banner ok">{{ i18n.t('saved') }}</div> }
@@ -178,7 +176,7 @@ export class RoomsPage {
     try {
       await this.api.put(`/api/rooms/${room.id}`, {
         name: room.name, nameTh: room.nameTh, type: room.type || 'Private', isActive: room.isActive, sortOrder: room.sortOrder || 0, capacity: Number(room.capacity) || 1,
-        publicPricePerNight: Number(room.publicPricePerNight), publicPricePerWeek: Number(room.publicPricePerWeek), publicPricePerMonth: Number(room.publicPricePerMonth),
+        publicPricePerNight: Number(room.publicPricePerNight), publicPricePerWeek: Number(room.publicPricePerNight) * 7, publicPricePerMonth: Number(room.publicPricePerMonth),
         photo: room.photo || '',
       });
       this.savedId.set(room.id);
@@ -188,7 +186,7 @@ export class RoomsPage {
   async add(): Promise<void> {
     this.error.set('');
     try {
-      await this.api.post('/api/rooms', { name: this.draft.name, nameTh: this.draft.nameTh, type: Number(this.draft.beds) > 1 ? 'Dorm' : 'Private', isActive: true, sortOrder: 0, capacity: Number(this.draft.beds) || 1, publicPricePerNight: Number(this.draft.night), publicPricePerWeek: Number(this.draft.week), publicPricePerMonth: Number(this.draft.month) });
+      await this.api.post('/api/rooms', { name: this.draft.name, nameTh: this.draft.nameTh, type: Number(this.draft.beds) > 1 ? 'Dorm' : 'Private', isActive: true, sortOrder: 0, capacity: Number(this.draft.beds) || 1, publicPricePerNight: Number(this.draft.night), publicPricePerWeek: Number(this.draft.night) * 7, publicPricePerMonth: Number(this.draft.month) });
       this.draft = { name: '', nameTh: '', night: 0, week: 0, month: 0, beds: 1 };
       this.savedId.set('new');
       await this.load();

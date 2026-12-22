@@ -760,9 +760,8 @@ function bookRoom(db: Db, raw: Record<string, string>) {
   const clash = db.stays.some((stay) => stay.roomId === room.id && stay.status !== 'Cancelled' && stay.checkIn < checkOut && checkIn < stay.checkOut);
   if (clash) fail('room_taken');
   const person = ensureStudent(db, raw['displayName'], raw['phone'], raw['lineId'], raw['email']);
-  const period = raw['period'] || 'Night';
   const nights = Math.max(1, Math.round((Date.parse(checkOut) - Date.parse(checkIn)) / 86400000));
-  const amount = period === 'Week' ? room.week : period === 'Month' ? room.month : room.night * nights;
+  const amount = room.month > 0 && nights >= 30 ? room.month * Math.floor(nights / 30) + room.night * (nights % 30) : room.night * nights;
   db.stays.push({ id: id('stay'), roomId: room.id, studentId: person.id, checkIn, checkOut, included: false, status: 'Reserved' });
   const stayDates = `${checkIn.split('-').reverse().join('/')} – ${checkOut.split('-').reverse().join('/')}`;
   const payment = charge(person.id, null, null, `${room.name} · ${stayDates}`, amount, 'Public', 'room', `${room.name} · ${stayDates}`);

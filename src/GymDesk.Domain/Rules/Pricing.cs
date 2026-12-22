@@ -47,4 +47,18 @@ public static class Pricing
 
     public static decimal RoomTotal(decimal unitPrice, RatePeriod period, DateOnly checkIn, DateOnly checkOut) =>
         decimal.Round(unitPrice * Quantity(period, checkIn, checkOut), 2, MidpointRounding.AwayFromZero);
+
+    public static decimal StayTotal(decimal pricePerNight, decimal pricePerMonth, DateOnly checkIn, DateOnly checkOut)
+    {
+        var nights = checkOut.DayNumber - checkIn.DayNumber;
+        if (nights <= 0)
+            throw new AppException("invalid_dates", "Check-out must be after check-in.");
+        if (pricePerMonth > 0 && nights >= 30)
+        {
+            var months = nights / 30;
+            var rest = nights % 30;
+            return decimal.Round(pricePerMonth * months + pricePerNight * rest, 2, MidpointRounding.AwayFromZero);
+        }
+        return decimal.Round(pricePerNight * nights, 2, MidpointRounding.AwayFromZero);
+    }
 }

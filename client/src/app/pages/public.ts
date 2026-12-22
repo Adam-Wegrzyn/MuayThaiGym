@@ -146,7 +146,7 @@ interface Checkout { passToken: string; amountDue: number; promptPayPayload: str
                     <img class="card-photo" [src]="shot.url" [alt]="shot.altText" [style.object-position]="focus(shot)" />
                   }
                   <h2>{{ i18n.lang() === 'th' && room.nameTh ? room.nameTh : room.name }}</h2>
-                  <p>{{ i18n.baht(room.pricePerNight) }} · {{ i18n.baht(room.pricePerWeek) }} · {{ i18n.baht(room.pricePerMonth) }}</p>
+                  <p>{{ i18n.baht(room.pricePerNight) }} {{ i18n.t('perNight') }}@if (room.pricePerMonth) { · {{ i18n.baht(room.pricePerMonth) }} {{ i18n.t('perMonth') }}}</p>
                   <p>{{ roomLabel(room) }}</p>
                   <button class="btn gold" type="button" (click)="beginRoom(room)">{{ i18n.t('trainStay') }}</button>
                 </article>
@@ -300,13 +300,7 @@ interface Checkout { passToken: string; amountDue: number; promptPayPayload: str
             @if (room()) {
               <label class="field">{{ i18n.t('checkInDate') }} <input type="date" [(ngModel)]="checkIn" /></label>
               <label class="field">{{ i18n.t('checkOutDate') }} <input type="date" [(ngModel)]="checkOut" /></label>
-              <label class="field">{{ i18n.lang() === 'th' ? 'คิดราคา' : 'Rate' }}
-                <select [(ngModel)]="period">
-                  <option value="Night">{{ i18n.baht(room()!.pricePerNight) }}</option>
-                  <option value="Week">{{ i18n.baht(room()!.pricePerWeek) }}</option>
-                  <option value="Month">{{ i18n.baht(room()!.pricePerMonth) }}</option>
-                </select>
-              </label>
+              <p>{{ i18n.t('stayTotal') }} {{ i18n.baht(stayTotal()) }}</p>
             }
             @if (pack()?.includesAccommodation) {
               <label class="field">{{ i18n.t('room') }}
@@ -457,6 +451,13 @@ export class PublicPage implements OnDestroy {
   classesOn(): ClassRow[] { return (this.home()?.upcoming ?? []).filter((row) => row.date === this.selected() && row.status === 'Scheduled'); }
   slotsOn(): Slot[] { return (this.home()?.slots ?? []).filter((row) => row.date === this.selected()); }
   freeRooms(): Room[] { return (this.home()?.rooms ?? []).filter((room) => room.free !== false); }
+  stayTotal(): number {
+    const room = this.room();
+    if (!room || !this.checkIn || !this.checkOut || this.checkOut <= this.checkIn) return 0;
+    const nights = Math.round((Date.parse(this.checkOut) - Date.parse(this.checkIn)) / 86400000);
+    if (room.pricePerMonth > 0 && nights >= 30) return room.pricePerMonth * Math.floor(nights / 30) + room.pricePerNight * (nights % 30);
+    return room.pricePerNight * nights;
+  }
   roomLabel(room: Room): string {
     if (room.free === false) return this.i18n.t('occupied');
     if ((room.capacity ?? 1) > 1 && room.bedsLeft != null) return `${room.bedsLeft} ${this.i18n.t('bedsLeft')}`;
@@ -631,7 +632,7 @@ export class PublicPage implements OnDestroy {
       let result: Checkout;
       if (this.room()) {
         result = await this.api.post(`/api/public/${this.slug}/room-bookings`, {
-          ...guest, roomId: this.room()!.id, checkIn: this.checkIn, checkOut: this.checkOut, period: this.period,
+          ...guest, roomId: this.room()!.id, checkIn: this.checkIn, checkOut: this.checkOut, period: 'Night',
         });
       } else if (this.classId) result = await this.api.post(`/api/public/${this.slug}/class-bookings`, { ...guest, classSessionId: this.classId });
       else if (this.slotId) result = await this.api.post(`/api/public/${this.slug}/private-requests`, { ...guest, slotId: this.slotId });

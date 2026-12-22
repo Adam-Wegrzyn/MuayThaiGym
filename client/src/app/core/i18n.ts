@@ -185,6 +185,8 @@ const dict: Record<string, Record<Lang, string>> = {
   perNight: { th: 'ต่อคืน', en: 'Per night' },
   perWeek: { th: 'ต่อสัปดาห์', en: 'Per week' },
   perMonth: { th: 'ต่อเดือน', en: 'Per month' },
+  priceMonth: { th: 'ราคา 1 เดือน', en: 'Price for 1 month' },
+  stayTotal: { th: 'ราคารวม', en: 'Total' },
   roomBusy: { th: 'มีคนพักอยู่ ซ่อนห้องนี้หลังเช็คเอาท์', en: 'Someone is staying. Hide this room after they check out.' },
   hiddenPrice: { th: 'ราคาที่ไม่โชว์', en: 'Hidden price' },
   open: { th: 'ว่าง', en: 'Open' },

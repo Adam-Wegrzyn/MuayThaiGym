@@ -75,7 +75,7 @@ export class StudentsPage {
         <article class="card">
           <div class="time">{{ item.startTime }}</div>
           <h2>{{ i18n.named(item.title, item.titleTh) }}</h2>
-          <p>{{ i18n.dmy(item.date) }}@if (item.checkedIn) { · {{ i18n.t('checkedIn') }} }@if (item.paymentStatus && item.paymentStatus !== 'Paid') { · {{ i18n.t('unpaid') }}@if (item.amountDue) { · {{ i18n.baht(item.amountDue) }} } }</p>
+          <p>{{ i18n.dmy(item.date) }}@if (item.checkedIn) { · {{ i18n.t('checkedIn') }} }@if ((item.amountDue ?? 0) > 0 && item.paymentStatus !== 'Paid') { · {{ i18n.t('unpaid') }} · {{ i18n.baht(item.amountDue ?? 0) }} }</p>
         </article>
       }
     } @else { <p class="empty">{{ i18n.t('loading') }}</p> }
@@ -119,6 +119,24 @@ interface RoomEdit { id: string; name: string; nameTh: string; type: string; sor
   template: `
     <h1>{{ i18n.t('rooms') }}</h1>
     @if (error() && !errorRoom()) { <div class="banner">{{ error() }}</div> }
+    <article class="card">
+      <h2>{{ i18n.t('bookStay') }}</h2>
+      <label class="field">{{ i18n.t('room') }}
+        <select [(ngModel)]="stay.roomId" (ngModelChange)="stay.roomId = $event">
+          @for (room of rooms(); track room.id) {
+            @if (room.isActive) { <option [value]="room.id">{{ i18n.lang() === 'th' && room.nameTh ? room.nameTh : room.name }}</option> }
+          }
+        </select>
+      </label>
+      <label class="field">{{ i18n.t('yourName') }} <input [(ngModel)]="stay.name" /></label>
+      <label class="field">{{ i18n.t('phone') }} <input [(ngModel)]="stay.phone" inputmode="tel" /></label>
+      <label class="field">{{ i18n.t('checkInDate') }} <input type="date" [(ngModel)]="stay.checkIn" /></label>
+      <label class="field">{{ i18n.t('checkOutDate') }} <input type="date" [(ngModel)]="stay.checkOut" /></label>
+      @if (stayTotal() > 0) { <p>{{ i18n.t('stayTotal') }} {{ i18n.baht(stayTotal()) }}</p> }
+      <label class="checkline"><input type="checkbox" [(ngModel)]="stay.paidNow" /> {{ i18n.t('cash') }}</label>
+      <button class="btn" type="button" (click)="bookStay()">{{ i18n.t('bookStay') }}</button>
+      @if (savedId() === 'stay') { <div class="banner ok">{{ i18n.t('saved') }}</div> }
+    </article>
     @for (room of rooms(); track room.id) {
       <article class="card room">
         @if (room.photo) { <img class="card-photo" [src]="room.photo" [alt]="room.name" /> }
@@ -147,24 +165,6 @@ interface RoomEdit { id: string; name: string; nameTh: string; type: string; sor
       <label class="field">{{ i18n.t('beds') }} <input type="number" min="1" [(ngModel)]="draft.beds" /></label>
       <button class="btn" type="button" (click)="add()">{{ i18n.t('addRoom') }}</button>
       @if (savedId() === 'new') { <div class="banner ok">{{ i18n.t('saved') }}</div> }
-    </article>
-    <article class="card">
-      <h2>{{ i18n.t('bookStay') }}</h2>
-      <label class="field">{{ i18n.t('room') }}
-        <select [(ngModel)]="stay.roomId" (ngModelChange)="stay.roomId = $event">
-          @for (room of rooms(); track room.id) {
-            @if (room.isActive) { <option [value]="room.id">{{ i18n.lang() === 'th' && room.nameTh ? room.nameTh : room.name }}</option> }
-          }
-        </select>
-      </label>
-      <label class="field">{{ i18n.t('yourName') }} <input [(ngModel)]="stay.name" /></label>
-      <label class="field">{{ i18n.t('phone') }} <input [(ngModel)]="stay.phone" inputmode="tel" /></label>
-      <label class="field">{{ i18n.t('checkInDate') }} <input type="date" [(ngModel)]="stay.checkIn" /></label>
-      <label class="field">{{ i18n.t('checkOutDate') }} <input type="date" [(ngModel)]="stay.checkOut" /></label>
-      @if (stayTotal() > 0) { <p>{{ i18n.t('stayTotal') }} {{ i18n.baht(stayTotal()) }}</p> }
-      <label class="checkline"><input type="checkbox" [(ngModel)]="stay.paidNow" /> {{ i18n.t('cash') }}</label>
-      <button class="btn" type="button" (click)="bookStay()">{{ i18n.t('bookStay') }}</button>
-      @if (savedId() === 'stay') { <div class="banner ok">{{ i18n.t('saved') }}</div> }
     </article>
     <p class="section-title">{{ i18n.t('occupied') }}</p>
     @for (row of stays(); track row.id) {

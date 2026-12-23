@@ -101,9 +101,11 @@ export class CheckinPage {
       return;
     }
     const schedule = await this.api.get<Schedule>(`/api/schedule?from=${this.day()}&to=${this.day()}`);
-    this.classes.set(schedule.classes.map((row) => ({
-      sessionId: row.id, name: row.name, nameTh: row.nameTh, startTime: row.startTime, roster: [], guests: row.guests ?? [],
-    })));
+    this.classes.set(schedule.classes
+      .map((row) => ({
+        sessionId: row.id, name: row.name, nameTh: row.nameTh, startTime: row.startTime, roster: [], guests: row.guests ?? [],
+      }))
+      .sort((a, b) => a.startTime.localeCompare(b.startTime)));
   }
 }
 

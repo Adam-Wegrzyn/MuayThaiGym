@@ -568,6 +568,7 @@ function passView(db: Db, person: Student) {
       date: session?.date ?? slot?.date ?? today(),
       startTime: session?.start ?? slot?.start ?? '',
       status: row.status,
+      paymentStatus: row.paymentStatus,
       amountDue: row.amountDue,
       paymentId: row.paymentId,
       checkedIn: row.checkedIn,

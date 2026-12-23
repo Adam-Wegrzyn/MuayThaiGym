@@ -9,7 +9,7 @@ interface Tier { id: string; name: string; nameTh: string; }
 interface Detail {
   id: string; displayName: string; phone: string; lineId: string; email: string; notes: string;
   priceTierId: string | null; priceTierName: string | null;
-  pass: { packages: { name: string; nameTh: string; sessionsRemaining: number | null; expiresOn: string | null; paymentStatus: string; price: number; source: string | null }[]; upcoming: { title: string; titleTh?: string | null; date: string; startTime: string }[] };
+  pass: { packages: { name: string; nameTh: string; sessionsRemaining: number | null; expiresOn: string | null; paymentStatus: string; price: number; source: string | null }[]; upcoming: { title: string; titleTh?: string | null; date: string; startTime: string; paymentStatus?: string; amountDue?: number; checkedIn?: boolean }[] };
 }
 
 @Component({
@@ -72,7 +72,11 @@ export class StudentsPage {
         </article>
       }
       @for (item of row.pass.upcoming; track item.date + item.startTime) {
-        <article class="card"><div class="time">{{ item.startTime }}</div><h2>{{ i18n.named(item.title, item.titleTh) }}</h2><p>{{ i18n.dmy(item.date) }}</p></article>
+        <article class="card">
+          <div class="time">{{ item.startTime }}</div>
+          <h2>{{ i18n.named(item.title, item.titleTh) }}</h2>
+          <p>{{ i18n.dmy(item.date) }}@if (item.checkedIn) { · {{ i18n.t('checkedIn') }} }@if (item.paymentStatus && item.paymentStatus !== 'Paid') { · {{ i18n.t('unpaid') }}@if (item.amountDue) { · {{ i18n.baht(item.amountDue) }} } }</p>
+        </article>
       }
     } @else { <p class="empty">{{ i18n.t('loading') }}</p> }
   `,
@@ -144,9 +148,27 @@ interface RoomEdit { id: string; name: string; nameTh: string; type: string; sor
       <button class="btn" type="button" (click)="add()">{{ i18n.t('addRoom') }}</button>
       @if (savedId() === 'new') { <div class="banner ok">{{ i18n.t('saved') }}</div> }
     </article>
+    <article class="card">
+      <h2>{{ i18n.t('bookStay') }}</h2>
+      <label class="field">{{ i18n.t('room') }}
+        <select [(ngModel)]="stay.roomId" (ngModelChange)="stay.roomId = $event">
+          @for (room of rooms(); track room.id) {
+            @if (room.isActive) { <option [value]="room.id">{{ i18n.lang() === 'th' && room.nameTh ? room.nameTh : room.name }}</option> }
+          }
+        </select>
+      </label>
+      <label class="field">{{ i18n.t('yourName') }} <input [(ngModel)]="stay.name" /></label>
+      <label class="field">{{ i18n.t('phone') }} <input [(ngModel)]="stay.phone" inputmode="tel" /></label>
+      <label class="field">{{ i18n.t('checkInDate') }} <input type="date" [(ngModel)]="stay.checkIn" /></label>
+      <label class="field">{{ i18n.t('checkOutDate') }} <input type="date" [(ngModel)]="stay.checkOut" /></label>
+      @if (stayTotal() > 0) { <p>{{ i18n.t('stayTotal') }} {{ i18n.baht(stayTotal()) }}</p> }
+      <label class="checkline"><input type="checkbox" [(ngModel)]="stay.paidNow" /> {{ i18n.t('cash') }}</label>
+      <button class="btn" type="button" (click)="bookStay()">{{ i18n.t('bookStay') }}</button>
+      @if (savedId() === 'stay') { <div class="banner ok">{{ i18n.t('saved') }}</div> }
+    </article>
     <p class="section-title">{{ i18n.t('occupied') }}</p>
-    @for (stay of stays(); track stay.id) {
-      <article class="card room"><h2>{{ stay.roomName }}</h2><p>{{ stay.guestName }} · {{ i18n.dmy(stay.checkIn) }} – {{ i18n.dmy(stay.checkOut) }}</p></article>
+    @for (row of stays(); track row.id) {
+      <article class="card room"><h2>{{ row.roomName }}</h2><p>{{ row.guestName }} · {{ i18n.dmy(row.checkIn) }} – {{ i18n.dmy(row.checkOut) }}</p></article>
     }
   `,
 })
@@ -159,7 +181,30 @@ export class RoomsPage {
   readonly error = signal('');
   readonly errorRoom = signal('');
   draft = { name: '', nameTh: '', night: 0, week: 0, month: 0, beds: 1 };
+  stay = { roomId: '', name: '', phone: '', checkIn: '', checkOut: '', paidNow: false };
   constructor() { void this.load(); }
+  stayTotal(): number {
+    const room = this.rooms().find((row) => row.id === this.stay.roomId);
+    if (!room || !this.stay.checkIn || !this.stay.checkOut || this.stay.checkOut <= this.stay.checkIn) return 0;
+    const nights = Math.round((Date.parse(this.stay.checkOut) - Date.parse(this.stay.checkIn)) / 86400000);
+    if (room.publicPricePerMonth > 0 && nights >= 30) return room.publicPricePerMonth * Math.floor(nights / 30) + room.publicPricePerNight * (nights % 30);
+    return room.publicPricePerNight * nights;
+  }
+  async bookStay(): Promise<void> {
+    this.error.set('');
+    this.errorRoom.set('');
+    this.savedId.set('');
+    try {
+      await this.api.post('/api/rooms/bookings', {
+        roomId: this.stay.roomId, displayName: this.stay.name, phone: this.stay.phone,
+        checkIn: this.stay.checkIn, checkOut: this.stay.checkOut, period: 'Night',
+        markPaid: this.stay.paidNow, method: this.stay.paidNow ? 'Cash' : null,
+      });
+      this.stay = { roomId: this.stay.roomId, name: '', phone: '', checkIn: this.stay.checkIn, checkOut: this.stay.checkOut, paidNow: false };
+      this.savedId.set('stay');
+      await this.load();
+    } catch (err) { this.error.set(this.i18n.error(err)); }
+  }
   async photo(room: RoomEdit, event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
@@ -209,6 +254,8 @@ export class RoomsPage {
     const start = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date());
     this.rooms.set(await this.api.get('/api/rooms'));
     this.stays.set(await this.api.get(`/api/rooms/occupancy?from=${start}&to=2027-12-31`));
+    if (!this.stay.roomId) this.stay.roomId = this.rooms().find((room) => room.isActive)?.id ?? '';
+    if (!this.stay.checkIn) this.stay.checkIn = start;
   }
 }
 

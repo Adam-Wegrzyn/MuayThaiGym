@@ -112,6 +112,8 @@ const dict: Record<string, Record<Lang, string>> = {
   beds: { th: 'จำนวนเตียง', en: 'Beds' },
   until: { th: 'ถึง', en: 'until' },
   walkIn: { th: 'เพิ่มคนเดินเข้า', en: 'Add walk-in' },
+  pastClassHint: { th: 'เพิ่มคนที่มาเรียนวันนั้น ถ้ายังไม่ได้รับเงิน รายการจะอยู่ในค้างจ่าย', en: 'Add someone who trained that day. If they have not paid, the charge stays under Unpaid.' },
+  bookStay: { th: 'จองห้องให้นักเรียน', en: 'Book a stay' },
   checkedIn: { th: 'เช็คชื่อแล้ว', en: 'Checked in' },
   sessionsLeft: { th: 'เหลือ', en: 'left' },
   accept: { th: 'รับ', en: 'Accept' },

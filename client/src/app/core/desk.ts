@@ -1051,6 +1051,11 @@ export function deskHandle(path: string, method: string, rawBody: BodyInit | nul
   if (method === 'GET' && url.pathname === '/api/rooms') {
     return db.rooms.map((row) => ({ id: row.id, name: row.name, nameTh: row.nameTh, publicPricePerNight: row.night, publicPricePerWeek: row.week, publicPricePerMonth: row.month, isActive: row.isActive !== false, occupied: roomTakenToday(db, row.id), photo: row.photo || '' }));
   }
+  if (method === 'POST' && url.pathname === '/api/rooms/bookings') {
+    const created = bookRoom(db, body);
+    if (body['markPaid'] && created.paymentId) markPaid(db, created.paymentId, { method: 'Cash', amount: String(created.amountDue) });
+    return created;
+  }
   if (method === 'GET' && url.pathname === '/api/rooms/occupancy') {
     return db.stays.filter((row) => row.status !== 'Cancelled').map((row) => ({
       id: row.id, roomName: db.rooms.find((room) => room.id === row.roomId)?.name ?? '', roomNameTh: db.rooms.find((room) => room.id === row.roomId)?.nameTh ?? null,
@@ -1170,6 +1175,19 @@ function addMinutes(start: string, minutes: number): string {
   return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
 }
 
+function ensureSessions(db: Db, from: string, to: string): void {
+  for (let date = from; date <= to; date = addDays(date, 1)) {
+    if (db.sessions.some((row) => row.date === date)) continue;
+    const week = new Date(`${date}T12:00:00+07:00`).getDay();
+    if (week === 0) continue;
+    const morning = week === 2 || week === 4 || week === 6 ? 'Trainer B' : 'Trainer A';
+    db.sessions.push(session(date, '07:30', '08:30', 'Muay Thai Basics', 'มวยไทยพื้นฐาน', 16, morning));
+    db.sessions.push(session(date, '16:00', '17:30', 'All Levels', 'มวยไทยทั่วไป', 20, 'Trainer C'));
+    if (week === 2 || week === 4 || week === 6) db.sessions.push(session(date, '09:00', '10:00', 'Clinch', 'คลินช์', 12, 'Trainer B'));
+  }
+  save(db);
+}
+
 function cancelSession(db: Db, sessionId: string) {
   const row = db.sessions.find((item) => item.id === sessionId);
   if (!row) fail('not_found');
@@ -1182,6 +1200,7 @@ function cancelSession(db: Db, sessionId: string) {
 function schedule(db: Db, url: URL) {
   const from = url.searchParams.get('from') ?? today();
   const to = url.searchParams.get('to') ?? addDays(from, 6);
+  ensureSessions(db, from, to);
   const taken = (sessionId: string) => db.bookings.filter((row) => row.sessionId === sessionId && row.status !== 'Cancelled').length;
   return {
     from, to,

@@ -204,6 +204,21 @@ public sealed class GymOps(GymDeskDbContext db, ICurrentUser current, Billing bi
         return stay;
     }
 
+    private async Task<DateOnly> BookingDayAsync(Booking booking, Gym gym, CancellationToken ct)
+    {
+        if (booking.ClassSessionId is Guid sessionId)
+        {
+            var starts = await Db.ClassSessions.Where(s => s.Id == sessionId).Select(s => s.StartsAtUtc).FirstAsync(ct);
+            return GymClock.ToLocal(starts, gym.TimeZoneId).Date;
+        }
+        if (booking.PrivateSlotId is Guid slotId)
+        {
+            var starts = await Db.PrivateSlots.Where(s => s.Id == slotId).Select(s => s.StartsAtUtc).FirstAsync(ct);
+            return GymClock.ToLocal(starts, gym.TimeZoneId).Date;
+        }
+        return GymClock.Today(gym.TimeZoneId);
+    }
+
     public async Task CheckInAsync(Booking booking, CancellationToken ct)
     {
         if (booking.Status is BookingStatus.Cancelled or BookingStatus.NoShow)
@@ -219,11 +234,11 @@ public sealed class GymOps(GymDeskDbContext db, ICurrentUser current, Billing bi
         {
             var pass = await Db.StudentPackages.FirstAsync(p => p.Id == packageId, ct);
             var gym = await Db.Gyms.FirstAsync(g => g.Id == booking.GymId, ct);
-            var today = GymClock.Today(gym.TimeZoneId);
-            RefreshExpiry(pass, today);
-            if (!BookingRules.IsUsable(pass.Status, pass.ExpiresOn, today, pass.PackageKind, pass.SessionsRemaining))
-                throw new AppException(BookingRules.IsExpired(pass.ExpiresOn, today) ? "package_expired" : "no_sessions_left",
-                    BookingRules.IsExpired(pass.ExpiresOn, today) ? "This pass has expired." : "No sessions left on this pass.");
+            var day = await BookingDayAsync(booking, gym, ct);
+            RefreshExpiry(pass, day);
+            if (!BookingRules.IsUsable(pass.Status, pass.ExpiresOn, day, pass.PackageKind, pass.SessionsRemaining))
+                throw new AppException(BookingRules.IsExpired(pass.ExpiresOn, day) ? "package_expired" : "no_sessions_left",
+                    BookingRules.IsExpired(pass.ExpiresOn, day) ? "This pass has expired." : "No sessions left on this pass.");
             if (BookingRules.IsSessionBased(pass.PackageKind))
             {
                 var result = BookingRules.DeductSession(pass.SessionsRemaining ?? 0);
@@ -343,7 +358,7 @@ public sealed class GymOps(GymDeskDbContext db, ICurrentUser current, Billing bi
             }
 
             var local = GymClock.ToLocal(startUtc, gym.TimeZoneId);
-            if (local.Date < today.AddDays(-1))
+            if (local.Date < today.AddDays(-60))
                 continue;
             var openPay = payments.FirstOrDefault(p => p.BookingId == booking.Id && p.Status == PaymentRecordStatus.Pending);
             upcoming.Add(new UpcomingDto(

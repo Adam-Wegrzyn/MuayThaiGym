@@ -4,14 +4,20 @@ import { Api } from '../core/api';
 import { I18n } from '../core/i18n';
 
 interface Roster { bookingId: string; name: string; checkedIn: boolean; sessionsRemaining: number | null; }
-interface ClassRow { sessionId: string; name: string; nameTh: string; startTime: string; roster: Roster[]; }
+interface ClassRow { sessionId: string; name: string; nameTh: string; startTime: string; roster: Roster[]; guests?: string[]; }
 interface Today { classes: ClassRow[]; }
+interface ScheduleClass { id: string; date: string; startTime: string; name: string; nameTh: string; guests?: string[]; }
+interface Schedule { classes: ScheduleClass[]; }
 
 @Component({
   selector: 'app-checkin',
   imports: [FormsModule],
   template: `
     <h1>{{ i18n.t('checkin') }}</h1>
+    <label class="field">{{ i18n.t('classDate') }}
+      <input type="date" [ngModel]="day()" [min]="earliest()" [max]="today()" (ngModelChange)="pick($event)" />
+    </label>
+    @if (day() !== today()) { <p class="muted">{{ i18n.t('pastClassHint') }}</p> }
     @if (message()) { <div class="banner ok">{{ message() }}</div> }
     @if (error()) { <div class="banner">{{ error() }}</div> }
     @for (row of classes(); track row.sessionId) {
@@ -24,6 +30,10 @@ interface Today { classes: ClassRow[]; }
           <span class="tick">{{ person.checkedIn ? '✓' : i18n.t('checkin') }}</span>
         </button>
       }
+      @for (guest of row.guests ?? []; track guest) {
+        <p class="muted">{{ guest }} · {{ i18n.dmy(day()) }} · {{ row.startTime }}</p>
+      }
+      @if (!row.roster.length && !(row.guests ?? []).length) { <p class="empty">{{ i18n.t('empty') }}</p> }
       <button class="btn ghost" type="button" (click)="walkFor.set(row.sessionId)">{{ i18n.t('walkIn') }}</button>
       @if (walkFor() === row.sessionId) {
         <label class="field">{{ i18n.t('yourName') }} <input [(ngModel)]="name" /></label>
@@ -31,7 +41,7 @@ interface Today { classes: ClassRow[]; }
         <button class="btn" type="button" (click)="walkIn(row.sessionId)">{{ i18n.t('confirm') }}</button>
       }
     }
-    @if (!classes().length) { <p class="empty">{{ i18n.t('empty') }}</p> }
+    @if (!classes().length) { <p class="empty">{{ i18n.t('noClassDay') }}</p> }
   `,
 })
 export class CheckinPage {
@@ -41,10 +51,22 @@ export class CheckinPage {
   readonly message = signal<string | null>(null);
   readonly error = signal<string | null>(null);
   readonly walkFor = signal<string | null>(null);
+  readonly day = signal(bangkokToday());
   name = '';
   phone = '';
 
   constructor() { void this.load(); }
+
+  today(): string { return bangkokToday(); }
+  earliest(): string { return addDays(bangkokToday(), -60); }
+
+  async pick(day: string): Promise<void> {
+    this.day.set(day || bangkokToday());
+    this.walkFor.set(null);
+    this.message.set(null);
+    this.error.set(null);
+    await this.load();
+  }
 
   async checkIn(id: string): Promise<void> {
     try {
@@ -73,7 +95,24 @@ export class CheckinPage {
   }
 
   private async load(): Promise<void> {
-    const today = await this.api.get<Today>('/api/today');
-    this.classes.set(today.classes);
+    if (this.day() === bangkokToday()) {
+      const today = await this.api.get<Today>('/api/today');
+      this.classes.set(today.classes);
+      return;
+    }
+    const schedule = await this.api.get<Schedule>(`/api/schedule?from=${this.day()}&to=${this.day()}`);
+    this.classes.set(schedule.classes.map((row) => ({
+      sessionId: row.id, name: row.name, nameTh: row.nameTh, startTime: row.startTime, roster: [], guests: row.guests ?? [],
+    })));
   }
+}
+
+function bangkokToday(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date());
+}
+
+function addDays(iso: string, days: number): string {
+  const date = new Date(`${iso}T00:00:00+07:00`);
+  date.setDate(date.getDate() + days);
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(date);
 }

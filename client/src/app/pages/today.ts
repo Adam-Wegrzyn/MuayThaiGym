@@ -36,7 +36,10 @@ interface Today {
             <span class="pill">{{ i18n.tier(tier.tierName) }} {{ i18n.baht(tier.amount) }}</span>
           }
         </div>
-        @if (auth.role() === 'Owner') { <a class="linkish" routerLink="/app/month">{{ i18n.t('seeMonth') }}</a> }
+        @if (auth.role() === 'Owner') {
+          <a class="linkish" routerLink="/app/month">{{ i18n.t('seeMonth') }}</a>
+          <button class="btn ghost" type="button" (click)="clearMoney()">{{ i18n.t('clearMoney') }}</button>
+        }
       </article>
       @if (auth.role() === 'Owner' && dtv(); as visa) {
         <article class="card">
@@ -156,6 +159,13 @@ export class TodayPage {
       void this.api.get<{ revenue: number; byStatus: { status: string; count: number }[]; sources: { source: string; started: number; submitted: number; paid: number }[] }>('/api/dtv/summary')
         .then((row) => this.dtv.set(row)).catch(() => undefined);
     }
+  }
+
+  async clearMoney(): Promise<void> {
+    if (!confirm(this.i18n.t('clearMoneyAsk'))) return;
+    await this.api.post('/api/payments/clear');
+    this.message.set(this.i18n.t('saved'));
+    await this.load();
   }
 
   async checkIn(bookingId: string): Promise<void> {

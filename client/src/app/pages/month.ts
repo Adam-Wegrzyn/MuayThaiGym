@@ -29,6 +29,8 @@ interface MonthReport {
         <p class="kicker">{{ i18n.t('received') }}</p>
         <div class="money">{{ i18n.baht(row.received) }}</div>
         <p>{{ i18n.t('stillOpen') }} {{ i18n.baht(row.open) }}</p>
+        <button class="btn ghost" type="button" (click)="clearBook()">{{ i18n.t('clearMoney') }}</button>
+        @if (cleared()) { <div class="banner ok">{{ i18n.t('saved') }}</div> }
         @if (isCurrent() && dtv(); as visa) {
           <p>{{ i18n.t('dtvRevenue') }} {{ i18n.baht(visa.revenue) }}</p>
           <p class="muted">{{ i18n.t('dtvDisclaimer') }}</p>
@@ -87,8 +89,6 @@ interface MonthReport {
         </article>
       }
       @if (!row.payments.length) { <p class="empty">{{ i18n.t('empty') }}</p> }
-      <button class="btn ghost" type="button" (click)="clearBook()">{{ i18n.t('clearMoney') }}</button>
-      @if (cleared()) { <div class="banner ok">{{ i18n.t('saved') }}</div> }
     } @else if (error()) {
       <div class="banner">{{ error() }}</div>
     } @else {

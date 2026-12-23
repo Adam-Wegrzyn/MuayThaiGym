@@ -109,7 +109,6 @@ interface Today {
       }
       @if (!day.expiring.length) { <p class="empty">{{ i18n.t('empty') }}</p> }
 
-      @if (day.unpaid.length) {
       <p class="section-title">{{ i18n.t('unpaid') }}</p>
       @for (row of day.unpaid; track row.paymentId) {
         <article class="card">
@@ -121,7 +120,6 @@ interface Today {
             <button class="btn ghost" type="button" (click)="removeUnpaid(row.paymentId)">{{ i18n.t('removeBooking') }}</button>
           }
         </article>
-      }
       }
 
       <p class="section-title">{{ i18n.t('rooms') }}</p>

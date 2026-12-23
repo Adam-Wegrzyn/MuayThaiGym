@@ -87,8 +87,6 @@ interface MonthReport {
         </article>
       }
       @if (!row.payments.length) { <p class="empty">{{ i18n.t('empty') }}</p> }
-      <button class="btn ghost" type="button" (click)="clearBook()">{{ i18n.t('clearMoney') }}</button>
-      @if (cleared()) { <div class="banner ok">{{ i18n.t('saved') }}</div> }
     } @else if (error()) {
       <div class="banner">{{ error() }}</div>
     } @else {
@@ -102,7 +100,6 @@ export class MonthPage {
   readonly report = signal<MonthReport | null>(null);
   readonly dtv = signal<{ revenue: number } | null>(null);
   readonly error = signal('');
-  readonly cleared = signal(false);
   year = 0;
   month = 0;
 
@@ -148,19 +145,6 @@ export class MonthPage {
     if (key === 'PromptPay') return this.i18n.t('tookPromptPay');
     if (key === 'Gateway') return this.i18n.t('tookCard');
     return this.i18n.t('tookCash');
-  }
-
-  async clearBook(): Promise<void> {
-    if (!confirm(this.i18n.t('clearMoneyAsk'))) return;
-    this.cleared.set(false);
-    try {
-      await this.api.post('/api/payments/clear');
-      this.cleared.set(true);
-      await this.load();
-      this.dtv.set(await this.api.get<{ revenue: number }>('/api/dtv/summary').catch(() => null));
-    } catch (err) {
-      this.error.set(this.i18n.error(err));
-    }
   }
 
   async remove(paymentId: string): Promise<void> {

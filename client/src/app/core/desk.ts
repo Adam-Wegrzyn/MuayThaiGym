@@ -892,28 +892,6 @@ export function deskHandle(path: string, method: string, rawBody: BodyInit | nul
     if (who.role !== 'Owner') fail('forbidden');
     return monthReport(db, Number(url.searchParams.get('year')), Number(url.searchParams.get('month')));
   }
-  if (method === 'POST' && url.pathname === '/api/payments/clear') {
-    if (who.role !== 'Owner') fail('forbidden');
-    db.payments = [];
-    for (const booking of db.bookings) {
-      booking.amountDue = 0;
-      booking.amountPaid = 0;
-      booking.paymentStatus = 'Paid';
-      booking.paymentId = null;
-    }
-    for (const pass of db.passes) {
-      pass.amountPaid = 0;
-      pass.paymentStatus = 'Paid';
-      pass.paymentId = null;
-    }
-    const apps = db.dtvApps as { amountPaid: number; paymentId: string | null }[] | undefined;
-    for (const row of apps ?? []) {
-      row.amountPaid = 0;
-      row.paymentId = null;
-    }
-    save(db);
-    return {};
-  }
   if (method === 'GET' && url.pathname === '/api/me/pass') {
     const person = db.students.find((row) => row.id === who.studentId);
     if (!person) fail('forbidden');

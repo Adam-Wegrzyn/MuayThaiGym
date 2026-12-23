@@ -322,14 +322,6 @@ public class PaymentsController(IPaymentService payments) : ControllerBase
     [HttpGet("{id:guid}")]
     public Task<PaymentDto> Get(Guid id, CancellationToken ct) => payments.GetAsync(id, ct);
 
-    [Authorize(Roles = "Owner")]
-    [HttpPost("clear")]
-    public async Task<IActionResult> Clear(CancellationToken ct)
-    {
-        await payments.ClearBookAsync(ct);
-        return NoContent();
-    }
-
     [Authorize(Policy = "Staff")]
     [HttpPost("{id:guid}/mark-paid")]
     public Task<PaymentDto> MarkPaid(Guid id, MarkPaidRequest request, CancellationToken ct) => payments.MarkPaidAsync(id, request, ct);

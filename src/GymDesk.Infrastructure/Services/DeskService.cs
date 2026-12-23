@@ -292,35 +292,6 @@ public sealed class PaymentService(GymOps ops, IFileStorage files, IDtvService d
         return await LoadAsync(id, ct);
     }
 
-    public async Task ClearBookAsync(CancellationToken ct)
-    {
-        ops.RequireOwner();
-        var gym = await ops.RequireGymAsync(ct);
-        var payments = await ops.Db.Payments.Where(p => p.GymId == gym.Id).ToListAsync(ct);
-        ops.Db.Payments.RemoveRange(payments);
-
-        foreach (var booking in await ops.Db.Bookings.Where(b => b.GymId == gym.Id).ToListAsync(ct))
-        {
-            booking.AmountDue = 0;
-            booking.AmountPaid = 0;
-            booking.PaymentStatus = PaymentStatus.Paid;
-        }
-        foreach (var pass in await ops.Db.StudentPackages.Where(p => p.GymId == gym.Id).ToListAsync(ct))
-        {
-            pass.AmountPaid = 0;
-            pass.PaymentStatus = PaymentStatus.Paid;
-        }
-        foreach (var stay in await ops.Db.RoomBookings.Where(r => r.GymId == gym.Id).ToListAsync(ct))
-            stay.PaymentStatus = PaymentStatus.Paid;
-        foreach (var application in await ops.Db.DtvApplications.Where(a => a.GymId == gym.Id).ToListAsync(ct))
-        {
-            application.AmountPaid = 0;
-            application.PaymentId = null;
-        }
-
-        await ops.Db.SaveChangesAsync(ct);
-    }
-
     public async Task<PaymentDto> AttachSlipAsync(Guid id, Stream content, string fileName, string contentType, CancellationToken ct)
     {
         ops.RequireStaff();

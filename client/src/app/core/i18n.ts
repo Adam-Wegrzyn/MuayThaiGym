@@ -61,8 +61,6 @@ const dict: Record<string, Record<Lang, string>> = {
   byTier: { th: 'ราคา', en: 'Price tier' },
   byMethod: { th: 'ช่องทาง', en: 'How it was paid' },
   payments: { th: 'รายการ', en: 'Payments' },
-  clearMoney: { th: 'ล้างการจ่ายและรายได้', en: 'Clear payments and income' },
-  clearMoneyAsk: { th: 'ล้างการจ่ายและรายได้ทั้งหมด? การจองและห้องพักยังอยู่ แต่ยอดค้างจ่ายจะหาย', en: 'Clear all payments and income? Bookings and room stays stay, and unpaid amounts are cleared.' },
   tookCash: { th: 'เงินสด', en: 'Cash' },
   tookPromptPay: { th: 'พร้อมเพย์', en: 'PromptPay' },
   tookCard: { th: 'บัตร', en: 'Card' },

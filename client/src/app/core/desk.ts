@@ -170,6 +170,9 @@ interface Db {
     email: string;
     defaultLanguage: string;
     satCertified?: boolean;
+  };
+  owners?: { id: string; displayName: string; email: string }[];
+  settingsMore?: {
     satCertificateNumber?: string;
     offerDtvPrograms?: boolean;
     legalName?: string;
@@ -274,6 +277,7 @@ function seed(): Db {
       mapsUrl: 'https://maps.app.goo.gl/Dn52g36x7DbmbXxL6',
       email: '', defaultLanguage: 'th',
     },
+    owners: [{ id: 'owner-demo', displayName: 'Demo Owner', email: 'owner@kontong.demo' }],
   };
 }
 
@@ -1058,6 +1062,30 @@ export function deskHandle(path: string, method: string, rawBody: BodyInit | nul
     Object.assign(db.settings, body);
     save(db);
     return db.settings;
+  }
+  if (method === 'GET' && url.pathname === '/api/settings/owners') {
+    if (who.role !== 'Owner') fail('forbidden');
+    db.owners ??= [{ id: 'owner-demo', displayName: 'Demo Owner', email: 'owner@kontong.demo' }];
+    return db.owners;
+  }
+  if (method === 'POST' && url.pathname === '/api/settings/owners') {
+    if (who.role !== 'Owner') fail('forbidden');
+    const name = String(body['displayName'] ?? '').trim();
+    const email = String(body['email'] ?? '').trim();
+    const password = String(body['password'] ?? '');
+    if (!name || !email.includes('@')) fail('name_email');
+    if (password.length < 6 || !/\d/.test(password)) fail('invalid_password');
+    db.owners ??= [{ id: 'owner-demo', displayName: 'Demo Owner', email: 'owner@kontong.demo' }];
+    if (db.owners.some((row) => row.email.toLowerCase() === email.toLowerCase())) fail('email_taken');
+    const created = { id: id('owner'), displayName: name, email };
+    db.owners.push(created);
+    save(db);
+    return created;
+  }
+  if (method === 'PUT' && url.pathname === '/api/auth/password') {
+    const next = String(body['newPassword'] ?? '');
+    if (next.length < 6 || !/\d/.test(next)) fail('invalid_password');
+    return {};
   }
   if (method === 'GET' && url.pathname === '/api/notifications') return db.notes;
   if (method === 'POST' && url.pathname.endsWith('/read')) return {};

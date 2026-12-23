@@ -95,7 +95,7 @@ public sealed class StudentService(GymOps ops) : IStudentService
     private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }
 
-public sealed class SettingsService(GymOps ops, UserManager<AppUser> users) : ISettingsService
+public sealed class SettingsService(GymOps ops, UserManager<AppUser> users, RoleManager<IdentityRole> roles) : ISettingsService
 {
     public async Task<SettingsDto> GetAsync(CancellationToken ct)
     {
@@ -180,6 +180,48 @@ public sealed class SettingsService(GymOps ops, UserManager<AppUser> users) : IS
 
         await ops.Db.SaveChangesAsync(ct);
         return new TrainerDto(trainer.Id, trainer.DisplayName, trainer.DisplayNameTh, trainer.Bio, trainer.Phone, trainer.LineId, request.Email, trainer.Color, trainer.IsActive);
+    }
+
+    public async Task<List<OwnerDto>> OwnersAsync(CancellationToken ct)
+    {
+        ops.RequireOwner();
+        var gym = await ops.RequireGymAsync(ct);
+        var owners = await users.GetUsersInRoleAsync(Roles.Owner);
+        return owners
+            .Where(user => user.GymId == gym.Id)
+            .OrderBy(user => user.DisplayName)
+            .Select(user => new OwnerDto(user.Id, user.DisplayName, user.Email ?? ""))
+            .ToList();
+    }
+
+    public async Task<OwnerDto> AddOwnerAsync(OwnerWriteRequest request, CancellationToken ct)
+    {
+        ops.RequireOwner();
+        var gym = await ops.RequireGymAsync(ct);
+        var name = request.DisplayName?.Trim() ?? "";
+        var email = request.Email?.Trim() ?? "";
+        if (name.Length == 0 || email.Length == 0 || !email.Contains('@'))
+            throw new AppException("name_email", "Name and email are required.");
+        if (string.IsNullOrWhiteSpace(request.Password))
+            throw new AppException("invalid_password", "Password needs at least 6 characters and one digit.");
+        if (await users.FindByEmailAsync(email) is not null)
+            throw new AppException("email_taken", "That email is already registered.");
+        if (!await roles.RoleExistsAsync(Roles.Owner))
+            await roles.CreateAsync(new IdentityRole(Roles.Owner));
+
+        var user = new AppUser
+        {
+            UserName = email,
+            Email = email,
+            DisplayName = name,
+            GymId = gym.Id,
+            PreferredLanguage = "th"
+        };
+        var created = await users.CreateAsync(user, request.Password);
+        if (!created.Succeeded)
+            throw new AppException("invalid_password", string.Join(" ", created.Errors.Select(error => error.Description)));
+        await users.AddToRoleAsync(user, Roles.Owner);
+        return new OwnerDto(user.Id, user.DisplayName, user.Email ?? email);
     }
 
     private static SettingsDto Map(Gym gym) => new(

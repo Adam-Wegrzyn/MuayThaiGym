@@ -100,4 +100,4 @@ Slip photos use `IFileStorage`. `Storage:Provider=Local` writes to `App_Data/fil
 
 ## Live
 
-The live site is the API and the Angular app together on Azure App Service, the same shape as Mova. Steps, names, and the GitHub Action are in [DEPLOY.md](DEPLOY.md). The first start creates Kontong, the packages, the rooms, and the one owner from `SeedOwner__Email`. It does not copy the demo students.
+The live site is the API and the Angular app together on Azure App Service, the same shape as Mova. Steps, names, and the GitHub Action are in [DEPLOY.md](DEPLOY.md). The first start creates Kontong, the packages, the rooms, and the one owner from `SeedOwner__Email`. It does not copy the demo students. A signed-in owner can add another owner from Gym settings. Each owner has their own email and password, and both see the same book.

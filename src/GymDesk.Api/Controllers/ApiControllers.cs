@@ -18,6 +18,14 @@ public class AuthController(IAuthService auth) : ControllerBase
     [Authorize]
     [HttpGet("me")]
     public Task<AuthResponse> Me(CancellationToken ct) => auth.MeAsync(ct);
+
+    [Authorize]
+    [HttpPut("password")]
+    public async Task<IActionResult> Password(ChangePasswordRequest request, CancellationToken ct)
+    {
+        await auth.ChangePasswordAsync(request, ct);
+        return NoContent();
+    }
 }
 
 [ApiController]
@@ -387,6 +395,12 @@ public class SettingsController(ISettingsService settings) : ControllerBase
 
     [HttpPut]
     public Task<SettingsDto> Update(SettingsUpdate request, CancellationToken ct) => settings.UpdateAsync(request, ct);
+
+    [HttpGet("owners")]
+    public Task<List<OwnerDto>> Owners(CancellationToken ct) => settings.OwnersAsync(ct);
+
+    [HttpPost("owners")]
+    public Task<OwnerDto> AddOwner(OwnerWriteRequest request, CancellationToken ct) => settings.AddOwnerAsync(request, ct);
 }
 
 [ApiController]

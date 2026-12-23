@@ -44,6 +44,12 @@ public record AuthResponse(
 
 public record LoginRequest(string Email, string Password);
 
+public record ChangePasswordRequest(string CurrentPassword, string NewPassword);
+
+public record OwnerDto(string Id, string DisplayName, string Email);
+
+public record OwnerWriteRequest(string DisplayName, string Email, string Password);
+
 public record RegisterRequest(
     string GymSlug,
     string DisplayName,
@@ -615,6 +621,7 @@ public interface IAuthService
     Task<AuthResponse> LoginAsync(LoginRequest request, CancellationToken ct);
     Task<AuthResponse> RegisterStudentAsync(RegisterRequest request, CancellationToken ct);
     Task<AuthResponse> MeAsync(CancellationToken ct);
+    Task ChangePasswordAsync(ChangePasswordRequest request, CancellationToken ct);
 }
 
 public interface IPublicService
@@ -714,4 +721,6 @@ public interface ISettingsService
     Task<SettingsDto> UpdateAsync(SettingsUpdate request, CancellationToken ct);
     Task<List<TrainerDto>> TrainersAsync(CancellationToken ct);
     Task<TrainerDto> SaveTrainerAsync(Guid? id, TrainerWriteRequest request, CancellationToken ct);
+    Task<List<OwnerDto>> OwnersAsync(CancellationToken ct);
+    Task<OwnerDto> AddOwnerAsync(OwnerWriteRequest request, CancellationToken ct);
 }

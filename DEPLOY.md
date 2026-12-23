@@ -91,7 +91,7 @@ The owner password needs at least 6 characters and one digit. `SeedOwner__Email`
 az webapp config appsettings delete -g rg-muaythaigym -n muaythaigym-app --setting-names SeedOwner__Email SeedOwner__Password
 ```
 
-The password you chose stays on that owner account. There is no change-password screen yet, so keep the password you set here. Do not leave it in App Settings after the first login.
+The password you chose stays on that owner account until you change it in Gym settings. Do not leave it in App Settings after the first login. Another owner can be added from the same screen.
 
 ## 3. GitHub, same as Mova
 

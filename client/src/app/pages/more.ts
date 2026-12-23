@@ -81,17 +81,73 @@ interface Settings {
       <button class="btn" type="button" (click)="save(row)">{{ i18n.t('save') }}</button>
     }
     <app-dtv-settings />
+    <h2 style="margin-top:22px">{{ i18n.t('owners') }}</h2>
+    <p class="muted">{{ i18n.t('ownerHint') }}</p>
+    @for (owner of owners(); track owner.id) {
+      <article class="card"><h2>{{ owner.displayName }}</h2><p>{{ owner.email }}</p></article>
+    }
+    <label class="field">{{ i18n.t('yourName') }} <input [(ngModel)]="ownerName" /></label>
+    <label class="field">{{ i18n.t('email') }} <input [(ngModel)]="ownerEmail" autocomplete="off" /></label>
+    <label class="field">{{ i18n.t('password') }} <input [(ngModel)]="ownerPassword" type="password" autocomplete="new-password" /></label>
+    <p class="muted">{{ i18n.t('passwordRule') }}</p>
+    <button class="btn ink" type="button" (click)="addOwner()">{{ i18n.t('addOwner') }}</button>
+    @if (ownerSaved()) { <div class="banner ok">{{ i18n.t('saved') }}</div> }
+    @if (ownerError()) { <div class="banner">{{ ownerError() }}</div> }
+    <h2 style="margin-top:22px">{{ i18n.t('changePassword') }}</h2>
+    <label class="field">{{ i18n.t('currentPassword') }} <input [(ngModel)]="currentPassword" type="password" autocomplete="current-password" /></label>
+    <label class="field">{{ i18n.t('newPassword') }} <input [(ngModel)]="newPassword" type="password" autocomplete="new-password" /></label>
+    <button class="btn" type="button" (click)="changePassword()">{{ i18n.t('changePassword') }}</button>
+    @if (passwordSaved()) { <div class="banner ok">{{ i18n.t('saved') }}</div> }
+    @if (passwordError()) { <div class="banner">{{ passwordError() }}</div> }
   `,
 })
 export class SettingsPage {
   readonly i18n = inject(I18n);
   private readonly api = inject(Api);
   readonly form = signal<Settings | null>(null);
+  readonly owners = signal<{ id: string; displayName: string; email: string }[]>([]);
   readonly saved = signal(false);
-  constructor() { void this.api.get<Settings>('/api/settings').then((row) => this.form.set(row)); }
+  readonly ownerSaved = signal(false);
+  readonly ownerError = signal('');
+  readonly passwordSaved = signal(false);
+  readonly passwordError = signal('');
+  ownerName = '';
+  ownerEmail = '';
+  ownerPassword = '';
+  currentPassword = '';
+  newPassword = '';
+  constructor() {
+    void this.api.get<Settings>('/api/settings').then((row) => this.form.set(row));
+    void this.loadOwners();
+  }
   async save(row: Settings): Promise<void> {
     this.form.set(await this.api.put<Settings>('/api/settings', row));
     this.saved.set(true);
+  }
+  async addOwner(): Promise<void> {
+    this.ownerError.set('');
+    this.ownerSaved.set(false);
+    try {
+      await this.api.post('/api/settings/owners', { displayName: this.ownerName, email: this.ownerEmail, password: this.ownerPassword });
+      this.ownerName = '';
+      this.ownerEmail = '';
+      this.ownerPassword = '';
+      this.ownerSaved.set(true);
+      await this.loadOwners();
+    } catch (err) { this.ownerError.set(this.i18n.error(err)); }
+  }
+  async changePassword(): Promise<void> {
+    this.passwordError.set('');
+    this.passwordSaved.set(false);
+    try {
+      await this.api.put('/api/auth/password', { currentPassword: this.currentPassword, newPassword: this.newPassword });
+      this.currentPassword = '';
+      this.newPassword = '';
+      this.passwordSaved.set(true);
+    } catch (err) { this.passwordError.set(this.i18n.error(err)); }
+  }
+  private async loadOwners(): Promise<void> {
+    this.owners.set(await this.api.get('/api/settings/owners'));
   }
 }
 

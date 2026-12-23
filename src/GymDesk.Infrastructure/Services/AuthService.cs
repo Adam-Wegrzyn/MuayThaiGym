@@ -76,6 +76,23 @@ public sealed class AuthService(UserManager<AppUser> users, GymDeskDbContext db,
         return await IssueAsync(user, ct);
     }
 
+    public async Task ChangePasswordAsync(ChangePasswordRequest request, CancellationToken ct)
+    {
+        if (current.UserId is null)
+            throw new AppException("forbidden", "Sign in first.", 401);
+        var user = await users.FindByIdAsync(current.UserId)
+            ?? throw new AppException("forbidden", "Sign in first.", 401);
+        if (string.IsNullOrWhiteSpace(request.CurrentPassword) || string.IsNullOrWhiteSpace(request.NewPassword))
+            throw new AppException("invalid_password", "Enter the current password and a new password.");
+        var changed = await users.ChangePasswordAsync(user, request.CurrentPassword, request.NewPassword);
+        if (!changed.Succeeded)
+        {
+            if (changed.Errors.Any(error => error.Code == "PasswordMismatch"))
+                throw new AppException("invalid_credentials", "Email or password is wrong.", 401);
+            throw new AppException("invalid_password", string.Join(" ", changed.Errors.Select(error => error.Description)));
+        }
+    }
+
     private async Task<AuthResponse> IssueAsync(AppUser user, CancellationToken ct)
     {
         var roles = await users.GetRolesAsync(user);

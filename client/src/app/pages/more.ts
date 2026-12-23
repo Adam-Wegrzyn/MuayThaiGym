@@ -70,18 +70,7 @@ interface Settings {
   imports: [FormsModule, DtvSettingsPanel],
   template: `
     <h1>{{ i18n.t('settings') }}</h1>
-    <p class="kicker">{{ i18n.t('hiddenPrice') }} · Local</p>
-    @if (form(); as row) {
-      <label class="field">{{ i18n.t('promptPayId') }} <input [(ngModel)]="row.promptPayId" /></label>
-      <label class="field">{{ i18n.t('privatePrice') }} <input type="number" [(ngModel)]="row.privateSessionPrice" /></label>
-      <label class="field">{{ i18n.t('cancelHours') }} <input type="number" [(ngModel)]="row.cancellationNoticeHours" /></label>
-      <label class="field">{{ i18n.t('phone') }} <input [(ngModel)]="row.phone" /></label>
-      <label class="field">LINE <input [(ngModel)]="row.lineId" /></label>
-      @if (saved()) { <div class="banner ok">{{ i18n.t('saved') }}</div> }
-      <button class="btn" type="button" (click)="save(row)">{{ i18n.t('save') }}</button>
-    }
-    <app-dtv-settings />
-    <h2 style="margin-top:22px">{{ i18n.t('owners') }}</h2>
+    <h2>{{ i18n.t('owners') }}</h2>
     <p class="muted">{{ i18n.t('ownerHint') }}</p>
     @for (owner of owners(); track owner.id) {
       <article class="card"><h2>{{ owner.displayName }}</h2><p>{{ owner.email }}</p></article>
@@ -99,6 +88,17 @@ interface Settings {
     <button class="btn" type="button" (click)="changePassword()">{{ i18n.t('changePassword') }}</button>
     @if (passwordSaved()) { <div class="banner ok">{{ i18n.t('saved') }}</div> }
     @if (passwordError()) { <div class="banner">{{ passwordError() }}</div> }
+    <p class="kicker" style="margin-top:22px">{{ i18n.t('hiddenPrice') }} · Local</p>
+    @if (form(); as row) {
+      <label class="field">{{ i18n.t('promptPayId') }} <input [(ngModel)]="row.promptPayId" /></label>
+      <label class="field">{{ i18n.t('privatePrice') }} <input type="number" [(ngModel)]="row.privateSessionPrice" /></label>
+      <label class="field">{{ i18n.t('cancelHours') }} <input type="number" [(ngModel)]="row.cancellationNoticeHours" /></label>
+      <label class="field">{{ i18n.t('phone') }} <input [(ngModel)]="row.phone" /></label>
+      <label class="field">LINE <input [(ngModel)]="row.lineId" /></label>
+      @if (saved()) { <div class="banner ok">{{ i18n.t('saved') }}</div> }
+      <button class="btn" type="button" (click)="save(row)">{{ i18n.t('save') }}</button>
+    }
+    <app-dtv-settings />
   `,
 })
 export class SettingsPage {
@@ -127,6 +127,8 @@ export class SettingsPage {
   async addOwner(): Promise<void> {
     this.ownerError.set('');
     this.ownerSaved.set(false);
+    this.passwordError.set('');
+    this.passwordSaved.set(false);
     try {
       await this.api.post('/api/settings/owners', { displayName: this.ownerName, email: this.ownerEmail, password: this.ownerPassword });
       this.ownerName = '';
@@ -139,6 +141,8 @@ export class SettingsPage {
   async changePassword(): Promise<void> {
     this.passwordError.set('');
     this.passwordSaved.set(false);
+    this.ownerError.set('');
+    this.ownerSaved.set(false);
     try {
       await this.api.put('/api/auth/password', { currentPassword: this.currentPassword, newPassword: this.newPassword });
       this.currentPassword = '';

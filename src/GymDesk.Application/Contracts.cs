@@ -691,6 +691,7 @@ public interface IPaymentService
     Task<PaymentDto> GetAsync(Guid id, CancellationToken ct);
     Task<PaymentDto> MarkPaidAsync(Guid id, MarkPaidRequest request, CancellationToken ct);
     Task<PaymentDto> AttachSlipAsync(Guid id, Stream content, string fileName, string contentType, CancellationToken ct);
+    Task ClearBookAsync(CancellationToken ct);
 }
 
 public interface ICheckInService

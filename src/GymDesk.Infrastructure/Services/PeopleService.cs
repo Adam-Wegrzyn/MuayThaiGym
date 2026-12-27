@@ -16,7 +16,7 @@ public sealed class StudentService(GymOps ops) : IStudentService
             students = students.Where(s => s.DisplayName.Contains(term) || (s.Phone != null && s.Phone.Contains(term)) || (s.LineId != null && s.LineId.Contains(term)));
         }
 
-        var list = await students.OrderBy(s => s.DisplayName).Take(100).ToListAsync(ct);
+        var list = await students.OrderBy(s => s.DisplayName).Take(500).ToListAsync(ct);
         var ids = list.Select(s => s.Id).ToList();
         var passes = await ops.Db.StudentPackages.Where(p => ids.Contains(p.StudentId) && p.Status == StudentPackageStatus.Active).ToListAsync(ct);
         var tiers = await ops.Db.PriceTiers.Where(t => t.GymId == gym.Id).ToDictionaryAsync(t => t.Id, t => t.Name, ct);

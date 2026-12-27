@@ -128,8 +128,18 @@ interface RoomEdit { id: string; name: string; nameTh: string; type: string; sor
           }
         </select>
       </label>
-      <label class="field">{{ i18n.t('yourName') }} <input [(ngModel)]="stay.name" /></label>
-      <label class="field">{{ i18n.t('phone') }} <input [(ngModel)]="stay.phone" inputmode="tel" /></label>
+      <label class="field">{{ i18n.t('students') }}
+        <select [(ngModel)]="stay.studentId" (ngModelChange)="pickStayStudent($event)">
+          <option value="">{{ i18n.t('newStudent') }}</option>
+          @for (person of students(); track person.id) {
+            <option [value]="person.id">{{ person.displayName }} · {{ person.phone }}</option>
+          }
+        </select>
+      </label>
+      @if (!stay.studentId) {
+        <label class="field">{{ i18n.t('yourName') }} <input [(ngModel)]="stay.name" /></label>
+        <label class="field">{{ i18n.t('phone') }} <input [(ngModel)]="stay.phone" inputmode="tel" /></label>
+      }
       <label class="field">{{ i18n.t('checkInDate') }} <input type="date" [(ngModel)]="stay.checkIn" /></label>
       <label class="field">{{ i18n.t('checkOutDate') }} <input type="date" [(ngModel)]="stay.checkOut" /></label>
       @if (stayTotal() > 0) { <p>{{ i18n.t('stayTotal') }} {{ i18n.baht(stayTotal()) }}</p> }
@@ -177,11 +187,18 @@ export class RoomsPage {
   private readonly api = inject(Api);
   readonly rooms = signal<RoomEdit[]>([]);
   readonly stays = signal<{ id: string; roomName: string; guestName: string; checkIn: string; checkOut: string }[]>([]);
+  readonly students = signal<{ id: string; displayName: string; phone: string }[]>([]);
   readonly savedId = signal('');
   readonly error = signal('');
   readonly errorRoom = signal('');
   draft = { name: '', nameTh: '', night: 0, week: 0, month: 0, beds: 1 };
-  stay = { roomId: '', name: '', phone: '', checkIn: '', checkOut: '', paidNow: false };
+  stay = { roomId: '', studentId: '', name: '', phone: '', checkIn: '', checkOut: '', paidNow: false };
+  pickStayStudent(id: string): void {
+    this.stay.studentId = id;
+    const person = this.students().find((row) => row.id === id);
+    this.stay.name = person?.displayName ?? '';
+    this.stay.phone = person?.phone ?? '';
+  }
   constructor() { void this.load(); }
   stayTotal(): number {
     const room = this.rooms().find((row) => row.id === this.stay.roomId);
@@ -196,11 +213,11 @@ export class RoomsPage {
     this.savedId.set('');
     try {
       await this.api.post('/api/rooms/bookings', {
-        roomId: this.stay.roomId, displayName: this.stay.name, phone: this.stay.phone,
+        roomId: this.stay.roomId, studentId: this.stay.studentId || null, displayName: this.stay.name, phone: this.stay.phone,
         checkIn: this.stay.checkIn, checkOut: this.stay.checkOut, period: 'Night',
         markPaid: this.stay.paidNow, method: this.stay.paidNow ? 'Cash' : null,
       });
-      this.stay = { roomId: this.stay.roomId, name: '', phone: '', checkIn: this.stay.checkIn, checkOut: this.stay.checkOut, paidNow: false };
+      this.stay = { roomId: this.stay.roomId, studentId: '', name: '', phone: '', checkIn: this.stay.checkIn, checkOut: this.stay.checkOut, paidNow: false };
       this.savedId.set('stay');
       await this.load();
     } catch (err) { this.error.set(this.i18n.error(err)); }
@@ -254,6 +271,7 @@ export class RoomsPage {
     const start = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date());
     this.rooms.set(await this.api.get('/api/rooms'));
     this.stays.set(await this.api.get(`/api/rooms/occupancy?from=${start}&to=2027-12-31`));
+    this.students.set(await this.api.get('/api/students'));
     if (!this.stay.roomId) this.stay.roomId = this.rooms().find((room) => room.isActive)?.id ?? '';
     if (!this.stay.checkIn) this.stay.checkIn = start;
   }

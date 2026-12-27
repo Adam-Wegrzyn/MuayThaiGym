@@ -123,6 +123,7 @@ const dict: Record<string, Record<Lang, string>> = {
   week: { th: 'สัปดาห์', en: 'Week' },
   day: { th: 'วัน', en: 'Day' },
   students: { th: 'นักเรียน', en: 'Students' },
+  newStudent: { th: 'นักเรียนใหม่', en: 'New student' },
   rooms: { th: 'ห้องพัก', en: 'Rooms' },
   settings: { th: 'ตั้งค่าค่าย', en: 'Gym settings' },
   logout: { th: 'ออกจากระบบ', en: 'Log out' },

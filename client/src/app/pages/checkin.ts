@@ -8,6 +8,7 @@ interface ClassRow { sessionId: string; name: string; nameTh: string; startTime:
 interface Today { classes: ClassRow[]; }
 interface ScheduleClass { id: string; date: string; startTime: string; name: string; nameTh: string; guests?: string[]; }
 interface Schedule { classes: ScheduleClass[]; }
+interface StudentPick { id: string; displayName: string; phone: string; }
 
 @Component({
   selector: 'app-checkin',
@@ -36,8 +37,18 @@ interface Schedule { classes: ScheduleClass[]; }
       @if (!row.roster.length && !(row.guests ?? []).length) { <p class="empty">{{ i18n.t('empty') }}</p> }
       <button class="btn ghost" type="button" (click)="walkFor.set(row.sessionId)">{{ i18n.t('walkIn') }}</button>
       @if (walkFor() === row.sessionId) {
-        <label class="field">{{ i18n.t('yourName') }} <input [(ngModel)]="name" /></label>
-        <label class="field">{{ i18n.t('phone') }} <input [(ngModel)]="phone" inputmode="tel" /></label>
+        <label class="field">{{ i18n.t('students') }}
+          <select [(ngModel)]="studentId" (ngModelChange)="pickStudent($event)">
+            <option value="">{{ i18n.t('newStudent') }}</option>
+            @for (person of students(); track person.id) {
+              <option [value]="person.id">{{ person.displayName }} · {{ person.phone }}</option>
+            }
+          </select>
+        </label>
+        @if (!studentId) {
+          <label class="field">{{ i18n.t('yourName') }} <input [(ngModel)]="name" /></label>
+          <label class="field">{{ i18n.t('phone') }} <input [(ngModel)]="phone" inputmode="tel" /></label>
+        }
         <button class="btn" type="button" (click)="walkIn(row.sessionId)">{{ i18n.t('confirm') }}</button>
       }
     }
@@ -52,10 +63,22 @@ export class CheckinPage {
   readonly error = signal<string | null>(null);
   readonly walkFor = signal<string | null>(null);
   readonly day = signal(bangkokToday());
+  readonly students = signal<StudentPick[]>([]);
+  studentId = '';
   name = '';
   phone = '';
 
-  constructor() { void this.load(); }
+  constructor() {
+    void this.load();
+    void this.api.get<StudentPick[]>('/api/students').then((rows) => this.students.set(rows)).catch(() => undefined);
+  }
+
+  pickStudent(id: string): void {
+    this.studentId = id;
+    const person = this.students().find((row) => row.id === id);
+    this.name = person?.displayName ?? '';
+    this.phone = person?.phone ?? '';
+  }
 
   today(): string { return bangkokToday(); }
   earliest(): string { return addDays(bangkokToday(), -60); }
@@ -82,11 +105,13 @@ export class CheckinPage {
     this.error.set(null);
     try {
       await this.api.post('/api/bookings/walk-ins', {
-        classSessionId: sessionId, displayName: this.name, phone: this.phone, walkIn: true, checkInNow: true, markPaid: false,
+        classSessionId: sessionId, studentId: this.studentId || null, displayName: this.name, phone: this.phone, walkIn: true, checkInNow: true, markPaid: false,
       });
+      this.studentId = '';
       this.name = '';
       this.phone = '';
       this.walkFor.set(null);
+      this.students.set(await this.api.get<StudentPick[]>('/api/students'));
       this.message.set(this.i18n.t('checkedIn'));
       await this.load();
     } catch (err) {

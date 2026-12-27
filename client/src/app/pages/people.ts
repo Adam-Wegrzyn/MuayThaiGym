@@ -9,7 +9,12 @@ interface Tier { id: string; name: string; nameTh: string; }
 interface Detail {
   id: string; displayName: string; phone: string; lineId: string; email: string; notes: string;
   priceTierId: string | null; priceTierName: string | null;
-  pass: { packages: { name: string; nameTh: string; sessionsRemaining: number | null; expiresOn: string | null; paymentStatus: string; price: number; source: string | null }[]; upcoming: { title: string; titleTh?: string | null; date: string; startTime: string; paymentStatus?: string; amountDue?: number; checkedIn?: boolean }[] };
+  pass: {
+    packages: { name: string; nameTh: string; sessionsRemaining: number | null; expiresOn: string | null; paymentStatus: string; price: number; source: string | null }[];
+    upcoming: { title: string; titleTh?: string | null; date: string; startTime: string; paymentStatus?: string; amountDue?: number; checkedIn?: boolean; paymentId?: string | null }[];
+    rooms?: { id: string; roomName: string; roomNameTh?: string | null; checkIn: string; checkOut: string; status: string; price: number }[];
+    payments?: { id: string; description: string | null; amount: number; status: string }[];
+  };
 }
 
 @Component({
@@ -56,28 +61,50 @@ export class StudentsPage {
     @if (student(); as row) {
       <p class="kicker"><a routerLink="/app/students">{{ i18n.t('students') }}</a></p>
       <h1>{{ row.displayName }}</h1>
-      <p>{{ row.phone }} · {{ row.lineId }}</p>
+      <label class="field">{{ i18n.t('yourName') }} <input [(ngModel)]="name" /></label>
+      <label class="field">{{ i18n.t('phone') }} <input [(ngModel)]="phone" inputmode="tel" /></label>
+      <label class="field">LINE <input [(ngModel)]="lineId" /></label>
       <label class="field">{{ i18n.t('tier') }}
-        <select [(ngModel)]="tier" (ngModelChange)="saveTier()">
+        <select [(ngModel)]="tier">
           <option value="">{{ i18n.t('none') }}</option>
           @for (item of tiers(); track item.id) { <option [value]="item.id">{{ item.name }}</option> }
         </select>
       </label>
+      <button class="btn" type="button" (click)="saveStudent()">{{ i18n.t('save') }}</button>
       @if (saved()) { <div class="banner ok">{{ i18n.t('saved') }}</div> }
+      @if (error()) { <div class="banner">{{ error() }}</div> }
+      <p class="section-title">{{ i18n.t('packages') }}</p>
       @for (pack of row.pass.packages; track pack.nameTh + pack.expiresOn) {
         <article class="card">
           <h2>{{ i18n.named(pack.name, pack.nameTh) }}</h2>
-          <p>@if (pack.sessionsRemaining !== null) { {{ i18n.t('sessionsLeft') }} {{ pack.sessionsRemaining }} · } {{ i18n.t('until') }} {{ i18n.dmy(pack.expiresOn) }} · {{ i18n.baht(pack.price) }}</p>
+          <p>@if (pack.sessionsRemaining !== null) { {{ i18n.t('sessionsLeft') }} {{ pack.sessionsRemaining }} · } {{ i18n.t('until') }} {{ i18n.dmy(pack.expiresOn) }} · {{ i18n.baht(pack.price) }} · {{ pack.paymentStatus === 'Paid' ? i18n.t('paid') : i18n.t('unpaid') }}</p>
           @if (pack.source) { <span class="pill">{{ pack.source }}</span> }
         </article>
       }
-      @for (item of row.pass.upcoming; track item.date + item.startTime) {
+      @if (!row.pass.packages.length) { <p class="empty">{{ i18n.t('empty') }}</p> }
+      <p class="section-title">{{ i18n.t('bookingHistory') }}</p>
+      @for (item of row.pass.upcoming; track item.date + item.startTime + item.title) {
         <article class="card">
           <div class="time">{{ item.startTime }}</div>
           <h2>{{ i18n.named(item.title, item.titleTh) }}</h2>
-          <p>{{ i18n.dmy(item.date) }}@if (item.checkedIn) { · {{ i18n.t('checkedIn') }} }@if ((item.amountDue ?? 0) > 0 && item.paymentStatus !== 'Paid') { · {{ i18n.t('unpaid') }} · {{ i18n.baht(item.amountDue ?? 0) }} }</p>
+          <p>{{ i18n.dmy(item.date) }}@if (item.checkedIn) { · {{ i18n.t('checkedIn') }} }@if ((item.amountDue ?? 0) > 0 && item.paymentStatus !== 'Paid') { · {{ i18n.t('unpaid') }} · {{ i18n.baht(item.amountDue ?? 0) }} } @else if (item.paymentStatus === 'Paid') { · {{ i18n.t('paid') }} }</p>
         </article>
       }
+      @for (stay of row.pass.rooms ?? []; track stay.id) {
+        <article class="card room">
+          <h2>{{ i18n.named(stay.roomName, stay.roomNameTh) }}</h2>
+          <p>{{ i18n.dmy(stay.checkIn) }} – {{ i18n.dmy(stay.checkOut) }} · {{ i18n.baht(stay.price) }} · {{ i18n.status(stay.status) }}</p>
+        </article>
+      }
+      @if (!row.pass.upcoming.length && !(row.pass.rooms ?? []).length) { <p class="empty">{{ i18n.t('empty') }}</p> }
+      <p class="section-title">{{ i18n.t('paymentHistory') }}</p>
+      @for (pay of row.pass.payments ?? []; track pay.id) {
+        <a class="person" [routerLink]="['/app/pay', pay.id]">
+          <span>{{ pay.description || i18n.t('amount') }} <small>{{ pay.status === 'Paid' ? i18n.t('paid') : i18n.t('unpaid') }}</small></span>
+          <span>{{ i18n.baht(pay.amount) }}</span>
+        </a>
+      }
+      @if (!(row.pass.payments ?? []).length) { <p class="empty">{{ i18n.t('empty') }}</p> }
     } @else { <p class="empty">{{ i18n.t('loading') }}</p> }
   `,
 })
@@ -88,15 +115,33 @@ export class StudentPage {
   readonly student = signal<Detail | null>(null);
   readonly tiers = signal<Tier[]>([]);
   readonly saved = signal(false);
+  readonly error = signal('');
+  name = '';
+  phone = '';
+  lineId = '';
   tier = '';
 
   constructor() { void this.load(); }
 
-  async saveTier(): Promise<void> {
+  async saveStudent(): Promise<void> {
     const row = this.student();
     if (!row) return;
-    await this.api.put(`/api/students/${row.id}/tier`, { priceTierId: this.tier || null });
-    this.saved.set(true);
+    this.error.set('');
+    this.saved.set(false);
+    try {
+      const saved = await this.api.put<Detail>(`/api/students/${row.id}`, {
+        displayName: this.name, phone: this.phone, lineId: this.lineId, email: row.email,
+        priceTierId: this.tier || null, notes: row.notes,
+      });
+      this.student.set(saved);
+      this.name = saved.displayName;
+      this.phone = saved.phone ?? '';
+      this.lineId = saved.lineId ?? '';
+      this.tier = saved.priceTierId ?? '';
+      this.saved.set(true);
+    } catch (err) {
+      this.error.set(this.i18n.error(err));
+    }
   }
 
   private async load(): Promise<void> {
@@ -107,6 +152,9 @@ export class StudentPage {
     ]);
     this.student.set(student);
     this.tiers.set(tiers);
+    this.name = student.displayName;
+    this.phone = student.phone ?? '';
+    this.lineId = student.lineId ?? '';
     this.tier = student.priceTierId ?? '';
   }
 }

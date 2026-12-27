@@ -172,6 +172,7 @@ interface Db {
     satCertified?: boolean;
   };
   owners?: { id: string; displayName: string; email: string }[];
+  trainers?: { id: string; displayName: string; displayNameTh: string | null; bio: string | null; phone: string | null; lineId: string | null; email: string | null; color: string; isActive: boolean }[];
   settingsMore?: {
     satCertificateNumber?: string;
     offerDtvPrograms?: boolean;
@@ -278,6 +279,11 @@ function seed(): Db {
       email: '', defaultLanguage: 'th',
     },
     owners: [{ id: 'owner-demo', displayName: 'Demo Owner', email: 'owner@kontong.demo' }],
+    trainers: [
+      { id: 't-demo', displayName: 'Trainer A', displayNameTh: 'ครูเอ', bio: null, phone: '080-000-1001', lineId: null, email: 'trainer@kontong.demo', color: '#D83A2E', isActive: true },
+      { id: 't-b', displayName: 'Trainer B', displayNameTh: 'ครูบี', bio: null, phone: '080-000-1002', lineId: null, email: null, color: '#D83A2E', isActive: true },
+      { id: 't-c', displayName: 'Trainer C', displayNameTh: 'ครูซี', bio: null, phone: '080-000-1003', lineId: null, email: null, color: '#D83A2E', isActive: true },
+    ],
   };
 }
 
@@ -495,7 +501,7 @@ function load(): Db {
   if (raw) {
     try {
       const db = JSON.parse(raw) as Db;
-      if (brandKontong(db) || ensureOffers(db)) localStorage.setItem(KEY, JSON.stringify(db));
+      if (brandKontong(db) || ensureOffers(db) || ensureTrainers(db)) localStorage.setItem(KEY, JSON.stringify(db));
       return db;
     } catch { /* reseed */ }
   }
@@ -506,6 +512,16 @@ function load(): Db {
 
 function save(db: Db): void {
   localStorage.setItem(KEY, JSON.stringify(db));
+}
+
+function ensureTrainers(db: Db): boolean {
+  if (db.trainers?.length) return false;
+  db.trainers = [
+    { id: 't-demo', displayName: 'Trainer A', displayNameTh: 'ครูเอ', bio: null, phone: '080-000-1001', lineId: null, email: 'trainer@kontong.demo', color: '#D83A2E', isActive: true },
+    { id: 't-b', displayName: 'Trainer B', displayNameTh: 'ครูบี', bio: null, phone: '080-000-1002', lineId: null, email: null, color: '#D83A2E', isActive: true },
+    { id: 't-c', displayName: 'Trainer C', displayNameTh: 'ครูซี', bio: null, phone: '080-000-1003', lineId: null, email: null, color: '#D83A2E', isActive: true },
+  ];
+  return true;
 }
 
 function fail(code: string): never {
@@ -743,7 +759,7 @@ function todayView(db: Db, who: User | null) {
     })),
     rooms: db.rooms.filter((row) => row.isActive !== false).map((row) => {
       const stay = db.stays.find((item) => item.roomId === row.id && item.status !== 'Cancelled' && item.checkIn <= day && item.checkOut > day);
-      return { roomId: row.id, name: row.name, nameTh: row.nameTh, type: row.type, state: stay ? 'occupied' : 'free', guestName: stay ? nameOf(db, stay.studentId) : null, until: stay?.checkOut ?? null, stayId: stay?.id ?? null };
+      return { roomId: row.id, name: row.name, nameTh: row.nameTh, type: row.type, state: stay ? 'occupied' : 'free', guestName: stay ? nameOf(db, stay.studentId) : null, until: stay?.checkOut ?? null, stayId: stay?.id ?? null, checkIn: stay?.checkIn ?? null };
     }),
     classBookings: db.bookings.filter((item) => item.sessionId && item.status !== 'Cancelled').flatMap((item) => {
       const session = db.sessions.find((row) => row.id === item.sessionId);
@@ -995,6 +1011,49 @@ export function deskHandle(path: string, method: string, rawBody: BodyInit | nul
     person.priceTierId = body['priceTierId'] || null;
     save(db);
     return {};
+  }
+  if (method === 'PUT' && url.pathname.startsWith('/api/students/')) {
+    const person = db.students.find((row) => row.id === parts[2]);
+    if (!person) fail('not_found');
+    const raw = JSON.parse(String(rawBody ?? '{}')) as Record<string, unknown>;
+    const name = String(raw['displayName'] ?? '').trim();
+    if (!name) fail('name_phone');
+    person.displayName = name;
+    person.phone = String(raw['phone'] ?? '').trim();
+    person.lineId = String(raw['lineId'] ?? '').trim();
+    person.email = String(raw['email'] ?? '').trim();
+    person.notes = String(raw['notes'] ?? '').trim();
+    person.priceTierId = raw['priceTierId'] ? String(raw['priceTierId']) : null;
+    save(db);
+    return { ...person, priceTierName: db.tiers.find((tier) => tier.id === person.priceTierId)?.name ?? null, pass: passView(db, person) };
+  }
+  if (method === 'GET' && url.pathname === '/api/trainers') {
+    if (ensureTrainers(db)) save(db);
+    return db.trainers;
+  }
+  if ((method === 'POST' && url.pathname === '/api/trainers') || (method === 'PUT' && url.pathname.startsWith('/api/trainers/'))) {
+    if (who.role !== 'Owner') fail('forbidden');
+    ensureTrainers(db);
+    const raw = JSON.parse(String(rawBody ?? '{}')) as Record<string, unknown>;
+    const name = String(raw['displayName'] ?? '').trim();
+    if (!name) fail('name_email');
+    const trainerId = method === 'PUT' ? parts[2] : id('trainer');
+    let row = db.trainers!.find((item) => item.id === trainerId);
+    if (method === 'PUT' && !row) fail('not_found');
+    if (!row) {
+      row = { id: trainerId, displayName: name, displayNameTh: null, bio: null, phone: null, lineId: null, email: null, color: '#D83A2E', isActive: true };
+      db.trainers!.push(row);
+    }
+    row.displayName = name;
+    row.displayNameTh = String(raw['displayNameTh'] ?? '').trim() || null;
+    row.bio = String(raw['bio'] ?? '').trim() || null;
+    row.phone = String(raw['phone'] ?? '').trim() || null;
+    row.lineId = String(raw['lineId'] ?? '').trim() || null;
+    row.email = String(raw['email'] ?? '').trim() || row.email;
+    row.color = String(raw['color'] ?? row.color);
+    row.isActive = raw['isActive'] !== false;
+    save(db);
+    return row;
   }
   if (method === 'GET' && url.pathname === '/api/packages/tiers') return db.tiers.map((row) => ({ ...row, isHidden: true, isActive: true }));
   if (method === 'GET' && url.pathname === '/api/packages') {

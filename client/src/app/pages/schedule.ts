@@ -35,7 +35,7 @@ interface Schedule { classes: ClassRow[]; privates: PrivateRow[]; rooms: RoomRow
           <span>{{ row.title }}<small>{{ i18n.dmy(day) }} · {{ row.detail }}</small></span>
         </article>
         @if (auth.role() === 'Owner' && row.kind === 'class') {
-          <button class="btn ghost" type="button" (click)="removeSession(row.id)">{{ i18n.t('removeClass') }}</button>
+          <button class="btn ghost" type="button" (click)="removeSession(row.id)">{{ i18n.t('removeClassDay') }}</button>
         }
         @for (guest of row.guests; track guest) {
           <p class="muted">{{ guest }} · {{ i18n.dmy(day) }} · {{ row.time }}</p>
@@ -43,14 +43,7 @@ interface Schedule { classes: ClassRow[]; privates: PrivateRow[]; rooms: RoomRow
       }
     }
     @if (auth.role() === 'Owner') {
-      <p class="section-title">{{ i18n.t('weeklyClass') }}</p>
-      @for (row of templates(); track row.id) {
-        <article class="card">
-          <h2>{{ i18n.lang() === 'th' ? row.nameTh : row.name }}</h2>
-          <p>{{ weekdayName(row.dayOfWeek) }} · {{ row.localStartTime }} · {{ row.durationMinutes }} {{ i18n.t('minutes') }} · {{ row.capacity }} {{ i18n.t('places') }}</p>
-          <button class="btn ghost" type="button" (click)="toggle(row)">{{ row.isActive ? i18n.t('removeClass') : i18n.t('classOn') }}</button>
-        </article>
-      }
+      <p class="section-title">{{ i18n.t('addClass') }}</p>
       <label class="field">{{ i18n.t('yourName') }} <input [(ngModel)]="className" /></label>
       <label class="field">{{ i18n.t('day') }}
         <select [(ngModel)]="classDay">
@@ -62,6 +55,14 @@ interface Schedule { classes: ClassRow[]; privates: PrivateRow[]; rooms: RoomRow
       <label class="field">{{ i18n.t('places') }} <input type="number" [(ngModel)]="classPlaces" /></label>
       <button class="btn ink" type="button" (click)="addClass()">{{ i18n.t('addClass') }}</button>
       @if (classError() && errorAt() === 'week') { <div class="banner">{{ classError() }}</div> }
+      <p class="section-title">{{ i18n.t('weeklyClass') }}</p>
+      @for (row of templates(); track row.id) {
+        <article class="card">
+          <h2>{{ i18n.lang() === 'th' ? row.nameTh : row.name }}</h2>
+          <p>{{ weekdayName(row.dayOfWeek) }} · {{ row.localStartTime }} · {{ row.durationMinutes }} {{ i18n.t('minutes') }} · {{ row.capacity }} {{ i18n.t('places') }}</p>
+          <button class="btn ghost" type="button" (click)="toggle(row)">{{ row.isActive ? i18n.t('removeWeeklyClass') : i18n.t('classOn') }}</button>
+        </article>
+      }
     }
     <p class="section-title">{{ i18n.t('rooms') }}</p>
     @for (room of data()?.rooms ?? []; track room.id) {

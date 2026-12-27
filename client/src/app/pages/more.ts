@@ -13,6 +13,7 @@ import { I18n } from '../core/i18n';
     <h1>{{ i18n.t('more') }}</h1>
     <p class="muted">{{ auth.session()?.displayName }}</p>
     <a class="person" routerLink="/app/students">{{ i18n.t('students') }}</a>
+    <a class="person" routerLink="/app/trainers">{{ i18n.t('trainers') }}</a>
     <a class="person" routerLink="/app/packages">{{ i18n.t('packages') }}</a>
     <a class="person" routerLink="/app/rooms">{{ i18n.t('rooms') }}</a>
     <a class="person" routerLink="/app/notifications">{{ i18n.t('notifications') }}</a>
@@ -89,11 +90,15 @@ interface Settings {
     @if (passwordSaved()) { <div class="banner ok">{{ i18n.t('saved') }}</div> }
     @if (passwordError()) { <div class="banner">{{ passwordError() }}</div> }
     <p class="kicker" style="margin-top:22px">{{ i18n.t('hiddenPrice') }} · Local</p>
+    <p class="muted">{{ i18n.t('localPriceHint') }}</p>
     @if (form(); as row) {
+      @if (!row.phone || !row.promptPayId) { <div class="banner">{{ i18n.t('contactMissing') }}</div> }
       <label class="field">{{ i18n.t('promptPayId') }} <input [(ngModel)]="row.promptPayId" /></label>
+      <p class="muted">{{ i18n.t('promptPayHint') }}</p>
       <label class="field">{{ i18n.t('privatePrice') }} <input type="number" [(ngModel)]="row.privateSessionPrice" /></label>
       <label class="field">{{ i18n.t('cancelHours') }} <input type="number" [(ngModel)]="row.cancellationNoticeHours" /></label>
       <label class="field">{{ i18n.t('phone') }} <input [(ngModel)]="row.phone" /></label>
+      <p class="muted">{{ i18n.t('phoneHint') }}</p>
       <label class="field">LINE <input [(ngModel)]="row.lineId" /></label>
       @if (saved()) { <div class="banner ok">{{ i18n.t('saved') }}</div> }
       <button class="btn" type="button" (click)="save(row)">{{ i18n.t('save') }}</button>
@@ -168,23 +173,31 @@ interface Pack {
   imports: [FormsModule],
   template: `
     <h1>{{ i18n.t('packages') }}</h1>
+    <p class="muted">{{ i18n.t('packageListHint') }}</p>
     @for (pack of packs(); track pack.id) {
-      <article class="card">
-        <label class="field">{{ i18n.t('nameEn') }} <input [(ngModel)]="pack.name" /></label>
-        <label class="field">{{ i18n.t('nameTh') }} <input [(ngModel)]="pack.nameTh" /></label>
-        <label class="field">{{ i18n.t('publicPrice') }} <input type="number" [(ngModel)]="pack.publicPrice" /></label>
-        <label class="field">{{ i18n.t('durationDays') }} <input type="number" [(ngModel)]="pack.durationDays" /></label>
-        <label class="field">{{ i18n.t('sessionCount') }} <input type="number" [(ngModel)]="pack.sessionCount" /></label>
-        <label class="field">{{ i18n.t('dtvPerWeek') }} <input type="number" [(ngModel)]="pack.sessionsPerWeek" /></label>
-        <label class="checkline"><input type="checkbox" [(ngModel)]="pack.includesAccommodation" /> {{ i18n.t('includesRoom') }}</label>
-        <label class="checkline"><input type="checkbox" [(ngModel)]="pack.dtvEligible" /> {{ i18n.t('dtvEligible') }}</label>
-        <label class="checkline"><input type="checkbox" [(ngModel)]="pack.isActive" /> {{ i18n.t('showOnPage') }}</label>
-        @for (tier of pack.tierPrices; track tier.priceTierId) {
-          <label class="field">{{ i18n.t('hiddenPrice') }} · {{ tier.tierName }} <input type="number" [(ngModel)]="tier.amount" /></label>
-        }
-        <button class="btn ink" type="button" (click)="save(pack)">{{ i18n.t('save') }}</button>
-        @if (savedId() === pack.id) { <div class="banner ok">{{ i18n.t('saved') }}</div> }
-      </article>
+      <button class="person" type="button" (click)="open.set(open() === pack.id ? '' : pack.id)">
+        <span>{{ i18n.named(pack.name, pack.nameTh) }}
+          <small>{{ i18n.baht(pack.publicPrice) }}@if (pack.durationDays) { · {{ pack.durationDays }} {{ pack.durationDays === 1 ? i18n.t('dayOne') : i18n.t('durationDays') }} }@if (!pack.isActive) { · {{ i18n.t('hidden') }} }</small>
+        </span>
+      </button>
+      @if (open() === pack.id) {
+        <article class="card">
+          <label class="field">{{ i18n.t('nameEn') }} <input [(ngModel)]="pack.name" /></label>
+          <label class="field">{{ i18n.t('nameTh') }} <input [(ngModel)]="pack.nameTh" /></label>
+          <label class="field">{{ i18n.t('publicPrice') }} <input type="number" [(ngModel)]="pack.publicPrice" /></label>
+          <label class="field">{{ i18n.t('durationDays') }} <input type="number" [(ngModel)]="pack.durationDays" /></label>
+          <label class="field">{{ i18n.t('sessionCount') }} <input type="number" [(ngModel)]="pack.sessionCount" /></label>
+          <label class="field">{{ i18n.t('dtvPerWeek') }} <input type="number" [(ngModel)]="pack.sessionsPerWeek" /></label>
+          <label class="checkline"><input type="checkbox" [(ngModel)]="pack.includesAccommodation" /> {{ i18n.t('includesRoom') }}</label>
+          <label class="checkline"><input type="checkbox" [(ngModel)]="pack.dtvEligible" /> {{ i18n.t('dtvEligible') }}</label>
+          <label class="checkline"><input type="checkbox" [(ngModel)]="pack.isActive" /> {{ i18n.t('showOnPage') }}</label>
+          @for (tier of pack.tierPrices; track tier.priceTierId) {
+            <label class="field">{{ i18n.t('hiddenPrice') }} · {{ tier.tierName }} <input type="number" [(ngModel)]="tier.amount" /></label>
+          }
+          <button class="btn ink" type="button" (click)="save(pack)">{{ i18n.t('save') }}</button>
+          @if (savedId() === pack.id) { <div class="banner ok">{{ i18n.t('saved') }}</div> }
+        </article>
+      }
     }
     <article class="card">
       <h2>{{ i18n.t('addPackage') }}</h2>
@@ -203,6 +216,7 @@ export class PackagesPage {
   readonly i18n = inject(I18n);
   private readonly api = inject(Api);
   readonly packs = signal<Pack[]>([]);
+  readonly open = signal('');
   readonly savedId = signal('');
   readonly error = signal('');
   draft = { name: '', nameTh: '', publicPrice: 0, durationDays: 30, dtvEligible: false };

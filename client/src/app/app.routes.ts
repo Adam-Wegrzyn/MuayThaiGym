@@ -13,6 +13,7 @@ import { SchedulePage } from './pages/schedule';
 import { MonthPage } from './pages/month';
 import { DtvApplyPage, DtvDetailPage, DtvListPage, DtvStatusPage } from './pages/dtv';
 import { TodayPage } from './pages/today';
+import { TrainersPage } from './pages/trainers';
 import { Shell } from './shell';
 
 export const routes: Routes = [
@@ -37,6 +38,7 @@ export const routes: Routes = [
       { path: 'more', component: MorePage, canActivate: [staffGuard] },
       { path: 'students', component: StudentsPage, canActivate: [staffGuard] },
       { path: 'students/:id', component: StudentPage, canActivate: [staffGuard] },
+      { path: 'trainers', component: TrainersPage, canActivate: [staffGuard] },
       { path: 'rooms', component: RoomsPage, canActivate: [staffGuard] },
       { path: 'packages', component: PackagesPage, canActivate: [staffGuard] },
       { path: 'settings', component: SettingsPage, canActivate: [ownerGuard] },

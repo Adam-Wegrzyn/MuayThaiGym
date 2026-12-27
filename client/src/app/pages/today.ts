@@ -9,7 +9,7 @@ interface ClassRow { sessionId: string; nameTh: string; name: string; startTime:
 interface ClassBooking { bookingId: string; studentName: string; className: string; classNameTh: string; date: string; startTime: string; paymentStatus: string; amountDue: number; }
 interface PrivateRow { slotId: string; bookingId: string | null; trainerName: string; startTime: string; endTime: string; status: string; studentName: string | null; amountDue: number; paymentId: string | null; }
 interface Today {
-  dateLabel: string; weekdayTh: string; weekdayEn: string; gymClosed: boolean; monthRevenue: number;
+  date: string; dateLabel: string; weekdayTh: string; weekdayEn: string; gymClosed: boolean; monthRevenue: number;
   revenueByTier: { tierName: string; amount: number }[];
   classes: ClassRow[];
   privates: PrivateRow[];
@@ -28,33 +28,6 @@ interface Today {
       <h1>{{ day.dateLabel }}</h1>
       @if (day.gymClosed) { <div class="banner">{{ i18n.t('closed') }}</div> }
       @if (message()) { <div class="banner ok">{{ message() }}</div> }
-      <article class="card">
-        <p class="kicker">{{ i18n.t('revenue') }}</p>
-        <div class="money">{{ i18n.baht(day.monthRevenue) }}</div>
-        <div class="pills">
-          @for (tier of day.revenueByTier; track tier.tierName) {
-            <span class="pill">{{ i18n.tier(tier.tierName) }} {{ i18n.baht(tier.amount) }}</span>
-          }
-        </div>
-        @if (auth.role() === 'Owner') {
-          <a class="linkish" routerLink="/app/month">{{ i18n.t('seeMonth') }}</a>
-          <button class="btn ghost" type="button" (click)="clearMoney()">{{ i18n.t('clearMoney') }}</button>
-        }
-      </article>
-      @if (auth.role() === 'Owner' && dtv(); as visa) {
-        <article class="card">
-          <p class="kicker">DTV</p>
-          <div class="money">{{ i18n.baht(visa.revenue) }}</div>
-          <p class="muted">{{ i18n.t('dtvDisclaimer') }}</p>
-          <div class="pills">
-            @for (item of visa.byStatus; track item.status) { <span class="pill">{{ i18n.status(item.status) }} {{ item.count }}</span> }
-          </div>
-          @for (source of visa.sources; track source.source) {
-            <p>{{ source.source }} · {{ i18n.t('dtvStarted') }} {{ source.started }} · {{ i18n.t('dtvSubmitted') }} {{ source.submitted }} · {{ i18n.t('dtvPaidCount') }} {{ source.paid }}</p>
-          }
-          <a class="linkish" routerLink="/app/dtv">{{ i18n.t('dtvApplications') }}</a>
-        </article>
-      }
 
       @for (row of day.classes; track row.sessionId) {
         <p class="section-title">{{ i18n.lang() === 'th' ? row.nameTh : row.name }} · {{ i18n.dmy(row.date) }} · {{ row.startTime }}</p>
@@ -75,16 +48,7 @@ interface Today {
           @if (!row.roster.length) { <p class="empty">{{ i18n.t('empty') }}</p> }
         </article>
       }
-
-      <p class="section-title">{{ i18n.t('classBookings') }}</p>
-      @for (row of day.classBookings ?? []; track row.bookingId) {
-        <article class="card">
-          <h2>{{ row.studentName }}</h2>
-          <p>{{ i18n.named(row.className, row.classNameTh) }} · {{ i18n.dmy(row.date) }} · {{ row.startTime }}</p>
-          <p>{{ row.paymentStatus === 'Paid' ? i18n.t('paid') : i18n.t('unpaid') }}@if (row.amountDue > 0) { · {{ i18n.baht(row.amountDue) }} }</p>
-        </article>
-      }
-      @if (!(day.classBookings ?? []).length) { <p class="empty">{{ i18n.t('empty') }}</p> }
+      @if (!day.classes.length) { <p class="empty">{{ i18n.t('noClassDay') }}</p> }
 
       <p class="section-title">{{ i18n.t('privates') }}</p>
       @for (row of day.privates; track row.slotId) {
@@ -103,17 +67,11 @@ interface Today {
           }
         </article>
       }
-
-      <p class="section-title">{{ i18n.t('expiring') }}</p>
-      @for (row of day.expiring; track row.studentId + row.expiresOn) {
-        <a class="person" [routerLink]="['/app/students', row.studentId]">
-          <span>{{ row.studentName }} <small>{{ i18n.named(row.packageName, row.packageNameTh) }} · {{ i18n.t('until') }} {{ i18n.dmy(row.expiresOn) }}</small></span>
-        </a>
-      }
-      @if (!day.expiring.length) { <p class="empty">{{ i18n.t('empty') }}</p> }
+      @if (!day.privates.length) { <p class="empty">{{ i18n.t('empty') }}</p> }
 
       @if (day.unpaid.length) {
       <p class="section-title">{{ i18n.t('unpaid') }}</p>
+      <p class="muted">{{ i18n.t('unpaidHint') }}</p>
       @for (row of day.unpaid; track row.paymentId) {
         <article class="card">
           <a class="person" [routerLink]="['/app/pay', row.paymentId]">
@@ -140,6 +98,49 @@ interface Today {
           }
         </article>
       }
+
+      @if (laterBookings(day).length) {
+        <p class="section-title">{{ i18n.t('laterClasses') }}</p>
+        @for (row of laterBookings(day); track row.bookingId) {
+          <article class="card">
+            <h2>{{ row.studentName }}</h2>
+            <p>{{ i18n.named(row.className, row.classNameTh) }} · {{ i18n.dmy(row.date) }} · {{ row.startTime }}</p>
+            <p>{{ row.paymentStatus === 'Paid' ? i18n.t('paid') : i18n.t('unpaid') }}@if (row.amountDue > 0) { · {{ i18n.baht(row.amountDue) }} }</p>
+          </article>
+        }
+      }
+
+      <p class="section-title">{{ i18n.t('expiring') }}</p>
+      @for (row of day.expiring; track row.studentId + row.expiresOn) {
+        <a class="person" [routerLink]="['/app/students', row.studentId]">
+          <span>{{ row.studentName }} <small>{{ i18n.named(row.packageName, row.packageNameTh) }} · {{ i18n.t('until') }} {{ i18n.dmy(row.expiresOn) }}</small></span>
+        </a>
+      }
+      @if (!day.expiring.length) { <p class="empty">{{ i18n.t('empty') }}</p> }
+
+      <article class="card">
+        <p class="kicker">{{ i18n.t('revenue') }}</p>
+        <div class="money">{{ i18n.baht(day.monthRevenue) }}</div>
+        <div class="pills">
+          @for (tier of day.revenueByTier; track tier.tierName) {
+            <span class="pill">{{ i18n.tier(tier.tierName) }} {{ i18n.baht(tier.amount) }}</span>
+          }
+        </div>
+        @if (auth.role() === 'Owner') {
+          <a class="linkish" routerLink="/app/month">{{ i18n.t('seeMonth') }}</a>
+          <button class="btn ghost" type="button" (click)="clearMoney()">{{ i18n.t('clearMoney') }}</button>
+        }
+      </article>
+      @if (auth.role() === 'Owner' && dtv(); as visa) {
+        <article class="card">
+          <p class="kicker">DTV</p>
+          <div class="money">{{ i18n.baht(visa.revenue) }}</div>
+          <div class="pills">
+            @for (item of visa.byStatus; track item.status) { <span class="pill">{{ i18n.status(item.status) }} {{ item.count }}</span> }
+          </div>
+          <a class="linkish" routerLink="/app/dtv">{{ i18n.t('dtvApplications') }}</a>
+        </article>
+      }
     } @else {
       <p class="empty">{{ i18n.t('loading') }}</p>
     }
@@ -159,6 +160,11 @@ export class TodayPage {
       void this.api.get<{ revenue: number; byStatus: { status: string; count: number }[]; sources: { source: string; started: number; submitted: number; paid: number }[] }>('/api/dtv/summary')
         .then((row) => this.dtv.set(row)).catch(() => undefined);
     }
+  }
+
+  laterBookings(day: Today): ClassBooking[] {
+    const today = day.date || day.classes[0]?.date || '';
+    return (day.classBookings ?? []).filter((row) => !today || row.date > today);
   }
 
   async clearMoney(): Promise<void> {

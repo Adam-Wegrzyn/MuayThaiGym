@@ -101,5 +101,19 @@ public class OwnerApiTests : IClassFixture<OwnerApiFactory>
         trainerClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokens.Create(trainer.Id, trainer.DisplayName, Roles.Trainer, "th", gym.Id, gym.Slug, null, null));
         var blocked = await trainerClient.PostAsJsonAsync("/api/settings/owners", new OwnerWriteRequest("Nope", "nope@gym.test", "Owner78"));
         Assert.Equal(HttpStatusCode.Forbidden, blocked.StatusCode);
+
+        var student = await client.PostAsJsonAsync("/api/students", new StudentWriteRequest("Will", "0811111111", null, null, null, null));
+        Assert.Equal(HttpStatusCode.OK, student.StatusCode);
+        var createdStudent = await student.Content.ReadFromJsonAsync<StudentDetailDto>();
+        var renamed = await client.PutAsJsonAsync($"/api/students/{createdStudent!.Id}", new StudentWriteRequest("William", "0822222222", "will-line", null, null, null));
+        Assert.Equal(HttpStatusCode.OK, renamed.StatusCode);
+        var detail = await renamed.Content.ReadFromJsonAsync<StudentDetailDto>();
+        Assert.Equal("William", detail!.DisplayName);
+        Assert.Equal("0822222222", detail.Phone);
+
+        var trainerSaved = await client.PostAsJsonAsync("/api/trainers", new TrainerWriteRequest("Kru Lek", "ครูเล็ก", null, "0833333333", null, "lek@gym.test", "Owner12", null, true));
+        Assert.Equal(HttpStatusCode.OK, trainerSaved.StatusCode);
+        var trainers = await client.GetFromJsonAsync<List<TrainerDto>>("/api/trainers");
+        Assert.Contains(trainers!, row => row.DisplayName == "Kru Lek");
     }
 }

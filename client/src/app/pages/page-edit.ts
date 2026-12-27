@@ -20,6 +20,20 @@ const hints: Record<string, { th: string; en: string }> = {
   contact: { th: 'เวลา LINE โทร แผนที่', en: 'Hours, LINE, phone, map' },
 };
 
+const labels: Record<string, { th: string; en: string }> = {
+  hero: { th: 'หัวหน้าเพจ', en: 'Top photo' },
+  split: { th: 'รูปกับข้อความ', en: 'Photo and text' },
+  gallery: { th: 'แกลเลอรี', en: 'Photo gallery' },
+  trainers: { th: 'ครูผู้สอน', en: 'Trainers' },
+  packages: { th: 'แพ็กเกจ', en: 'Packages' },
+  rooms: { th: 'ห้องพัก', en: 'Rooms' },
+  schedule: { th: 'ตารางเรียน', en: 'Class times' },
+  dtv: { th: 'วีซ่า DTV', en: 'DTV visa' },
+  faq: { th: 'คำถามที่พบบ่อย', en: 'Questions' },
+  banner: { th: 'แบนเนอร์', en: 'Banner' },
+  contact: { th: 'ติดต่อ', en: 'Contact' },
+};
+
 @Component({
   selector: 'app-page-edit',
   imports: [FormsModule, RouterLink],
@@ -39,7 +53,7 @@ const hints: Record<string, { th: string; en: string }> = {
       @for (section of gym.sections; track section.id; let i = $index) {
         <article class="card">
           <p class="kicker">{{ hint(section.templateType) }}</p>
-          <h2>{{ section.templateType }}</h2>
+          <h2>{{ label(section.templateType) }}</h2>
           <div class="row-btns">
             <button class="btn ghost" type="button" (click)="move(section, -1)" [disabled]="i === 0">↑</button>
             <button class="btn ghost" type="button" (click)="move(section, 1)" [disabled]="i === gym.sections.length - 1">↓</button>
@@ -79,7 +93,7 @@ const hints: Record<string, { th: string; en: string }> = {
       }
       <label class="field">{{ i18n.lang() === 'th' ? 'เพิ่มส่วน' : 'Add a section' }}
         <select [(ngModel)]="template">
-          @for (item of templates; track item) { <option [value]="item">{{ item }}</option> }
+          @for (item of templates; track item) { <option [value]="item">{{ label(item) }}</option> }
         </select>
       </label>
       <button class="btn" type="button" (click)="add()">{{ i18n.t('save') }}</button>
@@ -99,6 +113,10 @@ export class PageEditPage {
 
   hint(type: string): string {
     const row = hints[type];
+    return row ? (this.i18n.lang() === 'th' ? row.th : row.en) : type;
+  }
+  label(type: string): string {
+    const row = labels[type];
     return row ? (this.i18n.lang() === 'th' ? row.th : row.en) : type;
   }
   side(section: PageSection): string {

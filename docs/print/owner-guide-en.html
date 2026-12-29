@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Kontong Muay Thai — owner guide</title>
+  <style>
+    @page { size: A4; margin: 14mm 14mm 16mm; }
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body { margin: 0; font: 12.5pt/1.45 "Noto Sans", "Noto Sans Thai", sans-serif; color: #1c1612; }
+    h1 { font-size: 26pt; line-height: 1.15; margin: 0 0 8px; }
+    h2 { font-size: 16.5pt; margin: 0 0 8px; page-break-before: always; }
+    h2.first { page-break-before: auto; }
+    h3 { font-size: 13pt; margin: 14px 0 6px; }
+    p, li { margin: 0 0 8px; }
+    .kicker { color: #8a3b12; font-weight: 700; letter-spacing: 0.02em; margin: 0 0 6px; }
+    .lead { font-size: 13.5pt; }
+    .box { border: 1.5px solid #e0c7a4; background: #fff8ee; border-radius: 10px; padding: 10px 12px; margin: 12px 0; }
+    .box strong { color: #8a3b12; }
+    .warn { border-color: #e2b2a4; background: #fff4f0; }
+    ol.steps { padding-left: 20px; margin: 0 0 10px; }
+    ol.steps li { margin-bottom: 6px; }
+    figure { margin: 10px 0 14px; page-break-inside: avoid; }
+    img { width: 68mm; height: auto; border-radius: 12px; border: 1px solid #e4d8c8; display: block; }
+    figcaption { color: #5c534c; font-size: 10.5pt; margin-top: 4px; max-width: 150mm; }
+    table { width: 100%; border-collapse: collapse; margin: 8px 0 12px; }
+    th, td { text-align: left; border-bottom: 1px solid #e4d8c8; padding: 6px 4px; vertical-align: top; }
+    .small { color: #5c534c; font-size: 11pt; }
+    .cover { page-break-after: always; }
+    ul { margin: 0 0 10px; padding-left: 18px; }
+  </style>
+</head>
+<body>
+  <section class="cover">
+    <p class="kicker">Kontong Muay Thai · owner guide</p>
+    <h1>How to use the gym app</h1>
+    <p class="lead">A short guide for the owner. You do not need to be good with phones or computers. Follow the steps, and look at the pictures.</p>
+
+    <div class="box warn">
+      <p><strong>Please read this first</strong></p>
+      <p>This app is still a <strong>beta</strong>. It is a test version. Some things may be unclear, and something may not work correctly yet.</p>
+      <p>Please try it as you would on a normal day at the gym. Your feedback is very welcome.</p>
+      <p>Please tell us:</p>
+      <ul>
+        <li>What was useful</li>
+        <li>What was confusing, or not useful</li>
+        <li>What you would like us to improve</li>
+      </ul>
+      <p>If a button is hard to find, that is useful to know. You do not need to fix anything yourself.</p>
+    </div>
+
+    <div class="box">
+      <p><strong>What this app is for</strong></p>
+      <p>Students use the gym page to book a class or a room.</p>
+      <p>You and the trainers use the staff screens to see who is coming, who has paid, and who is staying.</p>
+      <p>The pictures in this guide use sample names. Your gym will show your own students.</p>
+    </div>
+
+    <p class="small">The staff screens open in Thai. Tap <strong>EN</strong> at the top right if you want English.</p>
+    <p class="small">Gym page: https://muaythaigym-app.azurewebsites.net</p>
+  </section>
+
+  <h2 class="first">1. Sign in</h2>
+  <ol class="steps">
+    <li>Open the gym page on your phone.</li>
+    <li>Tap <strong>Staff</strong>. It is at the top, and again near the bottom of the page.</li>
+    <li>Type the email and password you were given.</li>
+    <li>Tap <strong>Log in</strong>.</li>
+  </ol>
+  <figure>
+    <img src="../owner-guide/01-public-staff.png" alt="Gym page with the Staff link" />
+    <figcaption>Staff is for you and the trainers. Students do not need this.</figcaption>
+  </figure>
+  <figure>
+    <img src="../owner-guide/02-login.png" alt="Staff login screen" />
+    <figcaption>Each person uses their own email and password.</figcaption>
+  </figure>
+  <p>After you sign in, the four buttons at the bottom are:</p>
+  <ul>
+    <li><strong>Today</strong> — who is coming today, and who still needs to pay</li>
+    <li><strong>Check in</strong> — mark who arrived</li>
+    <li><strong>Schedule</strong> — classes on the coming days</li>
+    <li><strong>More</strong> — students, rooms, prices, and settings</li>
+  </ul>
+
+  <h2>2. First day setup</h2>
+  <p>Do this once, before students start booking.</p>
+  <ol class="steps">
+    <li>Tap <strong>More</strong>, then <strong>Gym settings</strong>.</li>
+    <li>Type the PromptPay number, the gym phone, and LINE. Tap <strong>Save</strong>.</li>
+    <li>Tap <strong>More</strong>, then <strong>Packages</strong>. Check each price.</li>
+    <li>Tap <strong>More</strong>, then <strong>Rooms</strong>. Check the night price, the month price, and how many beds.</li>
+    <li>Tap <strong>Schedule</strong>. Check the weekly classes.</li>
+    <li>Tap <strong>More</strong>, then <strong>Trainers</strong>. Add each trainer.</li>
+    <li>Tap <strong>More</strong>, then <strong>Gym page</strong>. Change photos and text if you want.</li>
+  </ol>
+  <figure>
+    <img src="../owner-guide/16-settings.png" alt="Gym settings" />
+    <figcaption>If phone or PromptPay is empty, the app asks you to fill them in. Students need both to pay and to contact the gym.</figcaption>
+  </figure>
+  <p><strong>Local</strong> is a special price. Students do not see it on the gym page. To give it to one student, open that student and set the price to Local.</p>
+
+  <h2>3. Today</h2>
+  <p>Start here each morning. Today shows today’s classes first. Then private sessions, people who have not paid, and rooms.</p>
+  <figure>
+    <img src="../owner-guide/03-today.png" alt="Today screen" />
+    <figcaption>Each class lists who booked. Tap a name when that person arrives. A tick means they are already checked in.</figcaption>
+  </figure>
+  <figure>
+    <img src="../owner-guide/04-today-unpaid.png" alt="Unpaid charges on Today" />
+    <figcaption>Tap an unpaid name to take the payment. Rooms show who is staying, and the dates.</figcaption>
+  </figure>
+  <h3>Take a payment</h3>
+  <ol class="steps">
+    <li>On Today, tap the unpaid name.</li>
+    <li>If they pay by PromptPay, they can scan the QR code.</li>
+    <li>Tap <strong>Paid cash</strong> or <strong>Paid PromptPay</strong>.</li>
+    <li>You can also tap <strong>Add slip</strong> and keep a photo of the transfer.</li>
+  </ol>
+  <figure>
+    <img src="../owner-guide/06-pay.png" alt="Payment screen" />
+    <figcaption>A booking can stay unpaid until the student pays. It stays on Today until you mark it paid.</figcaption>
+  </figure>
+  <p>Use <strong>Remove booking</strong> only if the booking was a mistake.</p>
+
+  <h2>4. Check in and walk-ins</h2>
+  <ol class="steps">
+    <li>Tap <strong>Check in</strong>.</li>
+    <li>Leave the date on today. If someone trained on an earlier day and was not recorded, you can pick that earlier date.</li>
+    <li>Tap the student, or tap <strong>Check in</strong> on their row.</li>
+    <li>If someone arrives without a booking, tap <strong>Add walk-in</strong>.</li>
+    <li>Choose the student from the list. If they are new, leave <strong>New student</strong> and type the name and phone.</li>
+    <li>Tap <strong>Confirm</strong>.</li>
+  </ol>
+  <figure>
+    <img src="../owner-guide/05-checkin.png" alt="Check in screen" />
+    <figcaption>Choose an existing student from the list, so you do not type the name again. If they have not paid, the charge stays under Unpaid.</figcaption>
+  </figure>
+
+  <h2>5. Schedule</h2>
+  <p>Schedule shows the coming days. Tap a day to see that day’s classes.</p>
+  <figure>
+    <img src="../owner-guide/07-schedule.png" alt="Schedule" />
+    <figcaption><strong>Remove this date</strong> cancels that class on that one day only.</figcaption>
+  </figure>
+  <figure>
+    <img src="../owner-guide/08-schedule-add-class.png" alt="Add class" />
+    <figcaption>Add a weekly class here. <strong>Remove weekly class</strong> stops that class from repeating.</figcaption>
+  </figure>
+  <p>To close the gym for a holiday, scroll to <strong>Closed days</strong>, pick the date, and save.</p>
+
+  <h2>6. Students</h2>
+  <p>Tap <strong>More</strong>, then <strong>Students</strong>. Search by name or phone, then tap the student.</p>
+  <figure>
+    <img src="../owner-guide/10-students.png" alt="Students list" />
+    <figcaption>The list shows the phone and the current package.</figcaption>
+  </figure>
+  <figure>
+    <img src="../owner-guide/11-student.png" alt="Student page" />
+    <figcaption>You can change the name, phone, LINE, and price. Tap Save after a change.</figcaption>
+  </figure>
+  <figure>
+    <img src="../owner-guide/11b-student-history.png" alt="Student history" />
+    <figcaption>Scroll down the same page to see the package, booking history, and payment history.</figcaption>
+  </figure>
+
+  <h2>7. Rooms</h2>
+  <p>Tap <strong>More</strong>, then <strong>Rooms</strong>.</p>
+  <figure>
+    <img src="../owner-guide/12-rooms.png" alt="Book a stay" />
+    <figcaption>Choose the room and the student from the lists. If the guest is new, leave New student and type the name and phone. The Book a stay button is further down.</figcaption>
+  </figure>
+  <ol class="steps">
+    <li>Choose the room, the student, and the check-in and check-out dates.</li>
+    <li>The total appears before you save.</li>
+    <li>Tick paid only if they already paid.</li>
+    <li>Tap <strong>Book a stay</strong>.</li>
+  </ol>
+  <p>On the same screen you can change a room name, price, beds, and photo. A dorm bed can hold more than one person. Set Beds to that number.</p>
+
+  <h2>8. Packages, trainers, and the gym page</h2>
+  <figure>
+    <img src="../owner-guide/09-more.png" alt="More menu" />
+    <figcaption>More is where the setup screens live.</figcaption>
+  </figure>
+  <h3>Packages</h3>
+  <p>Tap a package to change the price, days, and sessions. Then save. Only one package opens at a time.</p>
+  <figure>
+    <img src="../owner-guide/13-packages.png" alt="Packages list" />
+    <figcaption>Tap a package to edit it.</figcaption>
+  </figure>
+  <figure>
+    <img src="../owner-guide/14-package-edit.png" alt="Package editor" />
+    <figcaption>Turn off Show on the public page if you want to keep a package without offering it to guests.</figcaption>
+  </figure>
+  <h3>Trainers</h3>
+  <p>Add each trainer’s name and phone. If the trainer should sign in, also add an email and a password. The password needs at least 6 characters and one number.</p>
+  <figure>
+    <img src="../owner-guide/15-trainers.png" alt="Trainers" />
+    <figcaption>Tap a trainer to edit them. Turn a trainer off when they no longer teach.</figcaption>
+  </figure>
+  <h3>Gym page</h3>
+  <p>This is the page students see. Each block has a plain name, such as Top photo. Change the English and Thai text, add a photo, then save. Hide a section if students should not see it.</p>
+  <figure>
+    <img src="../owner-guide/17-gym-page.png" alt="Gym page editor" />
+    <figcaption>Save each section after you change it.</figcaption>
+  </figure>
+
+  <h2>9. Month income</h2>
+  <p>Tap <strong>More</strong>, then <strong>Month</strong>. Received is money already marked paid. Still open is money not yet collected.</p>
+  <figure>
+    <img src="../owner-guide/18-month.png" alt="Month income" />
+    <figcaption>Use the arrows to look at an earlier month.</figcaption>
+  </figure>
+  <div class="box warn">
+    <p><strong>Clear payments and income</strong> wipes the money records. Do not tap it on a normal day. Use it only if Adam asks you to clear test money.</p>
+  </div>
+
+  <h2>10. A normal day</h2>
+  <table>
+    <tr><th>When</th><th>What to do</th></tr>
+    <tr><td>Morning</td><td>Open Today. See who is booked, who still owes money, and which rooms are taken.</td></tr>
+    <tr><td>Class time</td><td>Check students in. Add a walk-in if someone arrives without a booking.</td></tr>
+    <tr><td>When they pay</td><td>Open the unpaid name. Mark cash or PromptPay. Add the slip if you have one.</td></tr>
+    <tr><td>A guest arrives</td><td>Book the room from Rooms, or check the stay already on Today.</td></tr>
+    <tr><td>End of day</td><td>Look at Unpaid again. Anything still there is money not yet collected.</td></tr>
+  </table>
+
+  <h3>If something looks wrong</h3>
+  <ul>
+    <li>A student paid, but the name is still unpaid: open it and tap Paid cash or Paid PromptPay.</li>
+    <li>Someone trained yesterday and is missing: open Check in, change the date, and add the walk-in.</li>
+    <li>The QR code does not work: fill in PromptPay in Gym settings and save.</li>
+    <li>A class should not run on one day: use Remove this date. Do not remove the weekly class unless it should stop every week.</li>
+  </ul>
+
+  <h2>11. Please send feedback</h2>
+  <p>This is a beta, for testing. Please use it for a few days, then tell Adam:</p>
+  <ul>
+    <li>What helped you run the gym</li>
+    <li>What was hard to understand</li>
+    <li>What you still do on paper or in LINE</li>
+    <li>What you want changed first</li>
+  </ul>
+  <p>Short notes are enough. Photos of the screen are helpful if something looks wrong.</p>
+  <p class="small">Thank you for trying it.</p>
+</body>
+</html>

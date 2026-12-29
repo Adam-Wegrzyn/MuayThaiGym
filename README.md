@@ -100,6 +100,6 @@ Slip photos use `IFileStorage`. `Storage:Provider=Local` writes to `App_Data/fil
 
 ## Live
 
-The owner guide, with screenshots, is [docs/owner-guide.html](docs/owner-guide.html).
+The owner guide is a PDF, in English and Thai: [docs/owner-guide-en.pdf](docs/owner-guide-en.pdf) and [docs/owner-guide-th.pdf](docs/owner-guide-th.pdf).
 
 The live site is the API and the Angular app together on Azure App Service, the same shape as Mova. Steps, names, and the GitHub Action are in [DEPLOY.md](DEPLOY.md). The first start creates Kontong, the packages, the rooms, and the one owner from `SeedOwner__Email`. It does not copy the demo students. A signed-in owner can add another owner from Gym settings. Each owner has their own email and password, and both see the same book.

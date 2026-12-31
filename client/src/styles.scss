@@ -150,6 +150,8 @@ h2 { font-size: 20px; margin: 0; }
 }
 .slot b { font-size: 18px; letter-spacing: -0.03em; }
 .slot small { display: block; margin-top: 2px; color: var(--muted); font-weight: 500; font-size: 13px; }
+.slot small.free { color: var(--ink); font-weight: 700; font-size: 14px; }
+.free-line { color: var(--ink); font-weight: 700; }
 .slot em { font-style: normal; font-weight: 700; color: var(--gold); }
 .slot.private { border-color: rgba(212, 162, 74, 0.5); }
 .slot:disabled { opacity: 0.45; }

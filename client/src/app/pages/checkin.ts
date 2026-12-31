@@ -4,8 +4,8 @@ import { Api } from '../core/api';
 import { I18n } from '../core/i18n';
 
 interface Roster { bookingId: string; name: string; checkedIn: boolean; sessionsRemaining: number | null; }
-interface ClassRow { sessionId: string; name: string; nameTh: string; startTime: string; roster: Roster[]; guests?: string[]; }
-interface Today { classes: ClassRow[]; }
+interface ClassRow { sessionId: string; name: string; nameTh: string; startTime: string; booked?: number; capacity?: number; roster: Roster[]; guests?: string[]; }
+interface Today { classes: ClassRow[]; gymClosed?: boolean; }
 interface ScheduleClass { id: string; date: string; startTime: string; name: string; nameTh: string; guests?: string[]; }
 interface Schedule { classes: ScheduleClass[]; }
 interface StudentPick { id: string; displayName: string; phone: string; }
@@ -23,6 +23,7 @@ interface StudentPick { id: string; displayName: string; phone: string; }
     @if (error()) { <div class="banner">{{ error() }}</div> }
     @for (row of classes(); track row.sessionId) {
       <p class="section-title">{{ row.startTime }} · {{ i18n.lang() === 'th' ? row.nameTh : row.name }}</p>
+      @if (row.capacity != null) { <p class="muted">{{ freeText(row) }}</p> }
       @for (person of row.roster; track person.bookingId) {
         <button class="person" type="button" [disabled]="person.checkedIn" (click)="checkIn(person.bookingId)">
           <span>{{ person.name }}
@@ -80,6 +81,12 @@ export class CheckinPage {
     this.phone = person?.phone ?? '';
   }
 
+  freeText(row: ClassRow): string {
+    const left = Math.max(0, (row.capacity ?? 0) - (row.booked ?? row.roster.length));
+    if (left <= 0) return this.i18n.t('noFreePlaces');
+    return `${left} ${this.i18n.t('placesFree')}`;
+  }
+
   today(): string { return bangkokToday(); }
   earliest(): string { return addDays(bangkokToday(), -60); }
 
@@ -120,17 +127,8 @@ export class CheckinPage {
   }
 
   private async load(): Promise<void> {
-    if (this.day() === bangkokToday()) {
-      const today = await this.api.get<Today>('/api/today');
-      this.classes.set(today.classes);
-      return;
-    }
-    const schedule = await this.api.get<Schedule>(`/api/schedule?from=${this.day()}&to=${this.day()}`);
-    this.classes.set(schedule.classes
-      .map((row) => ({
-        sessionId: row.id, name: row.name, nameTh: row.nameTh, startTime: row.startTime, roster: [], guests: row.guests ?? [],
-      }))
-      .sort((a, b) => a.startTime.localeCompare(b.startTime)));
+    const today = await this.api.get<Today>(`/api/today?date=${this.day()}`);
+    this.classes.set(today.classes);
   }
 }
 

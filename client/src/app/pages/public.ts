@@ -9,11 +9,11 @@ import { I18n } from '../core/i18n';
 import { PageImage, PageSection, PublicPage as GymPage } from '../core/page-desk';
 import { Qr } from '../ui/qr';
 
-interface ClassRow { id: string; name: string; nameTh: string; date: string; startTime: string; endTime: string; spotsLeft: number; trainerName: string; status: string; }
-interface Pack { id: string; name: string; nameTh: string; description: string; descriptionTh: string; publicPrice: number; includesAccommodation: boolean; durationDays: number | null; sessionCount: number | null; dtvEligible?: boolean; sessionsPerWeek?: number | null; }
+interface ClassRow { id: string; name: string; nameTh: string; date: string; startTime: string; endTime: string; spotsLeft: number; trainerName: string; status: string; started?: boolean; }
+interface Pack { id: string; name: string; nameTh: string; description: string; descriptionTh: string; publicPrice: number; includesAccommodation: boolean; durationDays: number | null; sessionCount: number | null; kind?: string; dtvEligible?: boolean; sessionsPerWeek?: number | null; }
 interface Room { id: string; name: string; nameTh: string; type: string; pricePerNight: number; pricePerWeek: number; pricePerMonth: number; free: boolean | null; capacity?: number; bedsLeft?: number | null; photo?: string; }
 interface Slot { id: string; trainerName: string; date: string; startTime: string; endTime: string; }
-interface Home { gym: { name: string; address: string; mapsUrl?: string; phone: string; lineId: string }; upcoming: ClassRow[]; packages: Pack[]; rooms: Room[]; slots: Slot[]; }
+interface Home { gym: { name: string; address: string; mapsUrl?: string; phone: string; lineId: string }; upcoming: ClassRow[]; packages: Pack[]; rooms: Room[]; slots: Slot[]; closedDays?: string[]; }
 interface Checkout { passToken: string; amountDue: number; promptPayPayload: string | null; }
 
 @Component({
@@ -128,7 +128,12 @@ interface Checkout { passToken: string; amountDue: number; promptPayPayload: str
                   <h2>{{ i18n.lang() === 'th' ? pack.nameTh : pack.name }}</h2>
                   <div class="money">{{ i18n.baht(pack.publicPrice) }}</div>
                   <p>{{ i18n.lang() === 'th' ? pack.descriptionTh : pack.description }}</p>
-                  <button class="btn" type="button" (click)="beginPack(pack)">{{ i18n.t('book') }}</button>
+                  @if (pack.kind === 'DropIn') {
+                    <p class="muted">{{ i18n.t('dropInHint') }}</p>
+                    <button class="btn" type="button" (click)="beginDropIn()">{{ i18n.t('bookClass') }}</button>
+                  } @else {
+                    <button class="btn" type="button" (click)="beginPack(pack)">{{ i18n.t('book') }}</button>
+                  }
                 </article>
               }
               @if (refund()) { <p class="muted">{{ refund() }}</p> }
@@ -162,14 +167,16 @@ interface Checkout { passToken: string; amountDue: number; promptPayPayload: str
                   <button class="chip" type="button" [class.on]="day === selected()" (click)="selected.set(day)">{{ i18n.weekday(day) }} {{ i18n.dmy(day).slice(0, 5) }}</button>
                 }
               </div>
+              @if (closedOn(selected())) { <div class="banner">{{ i18n.t('gymClosedDay') }}</div> }
               @for (row of classesOn(); track row.id) {
-                <button class="slot" type="button" [disabled]="row.spotsLeft === 0" (click)="beginClass(row)">
+                <button class="slot" type="button" [disabled]="!canBook(row)" (click)="beginClass(row)">
                   <b>{{ row.startTime }}</b>
-                  <span>{{ i18n.lang() === 'th' ? row.nameTh : row.name }}<small>{{ i18n.dmy(row.date) }}@if (row.trainerName) { · {{ row.trainerName }} } · {{ i18n.t('spots') }} {{ row.spotsLeft }}</small></span>
-                  <em>{{ row.spotsLeft === 0 ? i18n.t('full') : i18n.t('book') }}</em>
+                  <span>{{ i18n.lang() === 'th' ? row.nameTh : row.name }}<small>{{ i18n.dmy(row.date) }}@if (row.trainerName) { · {{ row.trainerName }} }</small><small class="free">{{ freeText(row) }}</small></span>
+                  <em>{{ classAction(row) }}</em>
                 </button>
               }
-              @if (!classesOn().length && !slotsOn().length) { <p class="empty">{{ i18n.t('empty') }}</p> }
+              @if (!closedOn(selected()) && !classesOn().length && !slotsOn().length) { <p class="empty">{{ i18n.t('noClassDay') }}</p> }
+              @if (!closedOn(selected()) && classesOn().length && !classesOn().some((row) => canBook(row))) { <p class="empty">{{ i18n.t('noFreePlaces') }}</p> }
               @for (slot of slotsOn(); track slot.id) {
                 <button class="slot private" type="button" (click)="beginPrivate(slot)">
                   <b>{{ slot.startTime }}</b>
@@ -293,6 +300,7 @@ interface Checkout { passToken: string; amountDue: number; promptPayPayload: str
                 </label>
               }
               @if (whenLabel()) { <p>{{ whenLabel() }}</p> }
+              @if (selectedClass(); as row) { <p class="muted">{{ freeText(row) }}</p> }
             }
             <label class="field">{{ i18n.t('yourName') }} <input [(ngModel)]="name" /></label>
             <label class="field">{{ i18n.t('phone') }} <input [(ngModel)]="phone" inputmode="tel" /></label>
@@ -446,9 +454,23 @@ export class PublicPage implements OnDestroy {
     const set = new Set<string>();
     for (const row of this.home()?.upcoming ?? []) set.add(row.date);
     for (const row of this.home()?.slots ?? []) set.add(row.date);
+    for (const day of this.home()?.closedDays ?? []) set.add(day);
     return [...set].sort();
   }
   classesOn(): ClassRow[] { return (this.home()?.upcoming ?? []).filter((row) => row.date === this.selected() && row.status === 'Scheduled'); }
+  closedOn(day: string): boolean { return (this.home()?.closedDays ?? []).includes(day); }
+  canBook(row: ClassRow): boolean { return !row.started && row.spotsLeft > 0; }
+  freeText(row: ClassRow): string {
+    if (row.started) return this.i18n.t('bookingClosed');
+    if (row.spotsLeft <= 0) return this.i18n.t('noFreePlaces');
+    return `${row.spotsLeft} ${this.i18n.t('placesFree')}`;
+  }
+  classAction(row: ClassRow): string {
+    if (row.started) return this.i18n.t('bookingClosed');
+    if (row.spotsLeft <= 0) return this.i18n.t('full');
+    return this.i18n.t('book');
+  }
+  selectedClass(): ClassRow | undefined { return (this.home()?.upcoming ?? []).find((row) => row.id === this.classId); }
   slotsOn(): Slot[] { return (this.home()?.slots ?? []).filter((row) => row.date === this.selected()); }
   freeRooms(): Room[] { return (this.home()?.rooms ?? []).filter((room) => room.free !== false); }
   stayTotal(): number {
@@ -521,7 +543,16 @@ export class PublicPage implements OnDestroy {
     this.auth.set(beginDemo(role));
     void this.router.navigateByUrl(role === 'student' ? '/app/me' : '/app/today');
   }
+  beginDropIn(): void {
+    const row = (this.home()?.upcoming ?? []).find((item) => item.status === 'Scheduled' && this.canBook(item));
+    if (!row) {
+      this.jump('schedule');
+      return;
+    }
+    this.beginClass(row);
+  }
   beginClass(row: ClassRow): void {
+    if (!this.canBook(row)) return;
     this.reset();
     this.classId = row.id;
     this.classDate = row.date;
@@ -545,11 +576,11 @@ export class PublicPage implements OnDestroy {
     }
     return this.classesOnDate(this.classDate).map((row) => ({
       id: row.id,
-      label: `${row.startTime} · ${this.i18n.lang() === 'th' ? row.nameTh : row.name}`,
+      label: `${row.startTime} · ${this.i18n.lang() === 'th' ? row.nameTh : row.name} · ${this.freeText(row)}`,
     }));
   }
   classesOnDate(day: string): ClassRow[] {
-    return (this.home()?.upcoming ?? []).filter((row) => row.date === day && row.status === 'Scheduled' && row.spotsLeft > 0);
+    return (this.home()?.upcoming ?? []).filter((row) => row.date === day && row.status === 'Scheduled' && this.canBook(row));
   }
   pickClassDate(day: string): void {
     this.classDate = day;
@@ -566,7 +597,7 @@ export class PublicPage implements OnDestroy {
     const current = (this.home()?.upcoming ?? []).find((row) => row.id === this.classId);
     const choices = this.classesOnDate(day);
     const match = choices.find((row) => row.startTime === current?.startTime && row.name === current?.name) ?? choices[0];
-    if (!match) { this.classId = ''; this.error.set(this.i18n.t('noClassDay')); return; }
+    if (!match) { this.classId = ''; this.error.set(this.closedOn(day) ? this.i18n.t('gymClosedDay') : this.i18n.t('noFreePlaces')); return; }
     this.classId = match.id;
     this.selected.set(day);
   }

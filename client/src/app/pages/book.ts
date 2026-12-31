@@ -4,9 +4,9 @@ import { Api } from '../core/api';
 import { Auth } from '../core/auth';
 import { I18n } from '../core/i18n';
 
-interface ClassRow { id: string; name: string; nameTh: string; date: string; startTime: string; endTime: string; spotsLeft: number; trainerName: string; }
+interface ClassRow { id: string; name: string; nameTh: string; date: string; startTime: string; endTime: string; spotsLeft: number; trainerName: string; started?: boolean; status?: string; }
 interface Slot { id: string; trainerName: string; date: string; startTime: string; }
-interface Home { upcoming: ClassRow[]; slots: Slot[]; }
+interface Home { upcoming: ClassRow[]; slots: Slot[]; closedDays?: string[]; }
 interface Checkout { paymentId: string | null; amountDue: number; }
 interface Upcoming { date: string; startTime: string; title: string; }
 
@@ -21,13 +21,16 @@ interface Upcoming { date: string; startTime: string; title: string; }
         <button class="chip" type="button" [class.on]="day === selected()" (click)="selected.set(day)">{{ i18n.weekday(day) }} {{ i18n.dmy(day).slice(0, 5) }}</button>
       }
     </div>
+    @if (closedOn(selected())) { <div class="banner">{{ i18n.t('gymClosedDay') }}</div> }
     @for (row of classesOn(); track row.id) {
-      <button class="slot" type="button" [disabled]="row.spotsLeft === 0 || busy() || taken(row)" (click)="bookClass(row)">
+      <button class="slot" type="button" [disabled]="!canBook(row) || busy() || taken(row)" (click)="bookClass(row)">
         <b>{{ row.startTime }}</b>
-        <span>{{ i18n.lang() === 'th' ? row.nameTh : row.name }}<small>{{ i18n.dmy(row.date) }}@if (row.trainerName) { · {{ row.trainerName }} } · {{ i18n.t('spots') }} {{ row.spotsLeft }}</small></span>
-        <em>{{ taken(row) ? i18n.t('booked') : i18n.t('book') }}</em>
+        <span>{{ i18n.lang() === 'th' ? row.nameTh : row.name }}<small>{{ i18n.dmy(row.date) }}@if (row.trainerName) { · {{ row.trainerName }} }</small><small class="free">{{ freeText(row) }}</small></span>
+        <em>{{ taken(row) ? i18n.t('booked') : classAction(row) }}</em>
       </button>
     }
+    @if (!closedOn(selected()) && !classesOn().length && !slotsOn().length) { <p class="empty">{{ i18n.t('noClassDay') }}</p> }
+    @if (!closedOn(selected()) && classesOn().length && !classesOn().some((row) => canBook(row) || taken(row))) { <p class="empty">{{ i18n.t('noFreePlaces') }}</p> }
     @for (slot of slotsOn(); track slot.id) {
       <button class="slot private" type="button" [disabled]="busy()" (click)="bookPrivate(slot)">
         <b>{{ slot.startTime }}</b>
@@ -55,9 +58,22 @@ export class BookPage {
     const set = new Set<string>();
     for (const row of this.home()?.upcoming ?? []) set.add(row.date);
     for (const row of this.home()?.slots ?? []) set.add(row.date);
-    return [...set];
+    for (const day of this.home()?.closedDays ?? []) set.add(day);
+    return [...set].sort();
   }
   classesOn(): ClassRow[] { return (this.home()?.upcoming ?? []).filter((row) => row.date === this.selected()); }
+  closedOn(day: string): boolean { return (this.home()?.closedDays ?? []).includes(day); }
+  canBook(row: ClassRow): boolean { return !row.started && row.spotsLeft > 0; }
+  freeText(row: ClassRow): string {
+    if (row.started) return this.i18n.t('bookingClosed');
+    if (row.spotsLeft <= 0) return this.i18n.t('noFreePlaces');
+    return `${row.spotsLeft} ${this.i18n.t('placesFree')}`;
+  }
+  classAction(row: ClassRow): string {
+    if (row.started) return this.i18n.t('bookingClosed');
+    if (row.spotsLeft <= 0) return this.i18n.t('full');
+    return this.i18n.t('book');
+  }
   taken(row: ClassRow): boolean {
     return this.upcoming().some((item) => item.date === row.date && item.startTime === row.startTime && (item.title === row.nameTh || item.title === row.name));
   }

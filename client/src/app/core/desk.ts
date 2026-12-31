@@ -544,10 +544,12 @@ function home(db: Db) {
       name: db.settings.name, slug: 'muay-thai-gym', taglineTh: db.settings.taglineTh, taglineEn: db.settings.taglineEn,
       address: db.settings.address, mapsUrl: db.settings.mapsUrl ?? '', phone: db.settings.phone, lineId: db.settings.lineId,
     },
-    upcoming: db.sessions.filter((row) => row.date >= today() && row.status === 'Scheduled').map((row) => ({
+    upcoming: db.sessions.filter((row) => row.date >= today() && row.status === 'Scheduled' && !db.closed.some((closed) => closed.date === row.date)).map((row) => ({
       id: row.id, name: row.name, nameTh: row.nameTh, date: row.date, startTime: row.start, endTime: row.end,
       spotsLeft: Math.max(0, row.capacity - taken(row.id)), trainerName: row.trainerName, status: row.status, capacity: row.capacity, booked: taken(row.id),
+      started: classStarted(row),
     })),
+    closedDays: db.closed.filter((row) => row.date >= today()).map((row) => row.date),
     packages: db.packages.filter((row) => row.isActive).map((row) => ({
       id: row.id, name: row.name, nameTh: row.nameTh, description: row.description, descriptionTh: row.descriptionTh,
       publicPrice: row.publicPrice, includesAccommodation: row.includesAccommodation, durationDays: row.durationDays, sessionCount: row.sessionCount, kind: row.kind,
@@ -717,17 +719,17 @@ function monthReport(db: Db, year: number, month: number) {
   };
 }
 
-function todayView(db: Db, who: User | null) {
+function todayView(db: Db, who: User | null, day = today()) {
   ensureMoney(db);
-  const day = today();
+  ensureSessions(db, day, day);
   const classes = db.sessions.filter((row) => row.date === day && row.status === 'Scheduled');
   const privates = db.slots.filter((row) => row.date === day && (!who?.trainerId || row.trainerId === who.trainerId));
   const paid = db.payments.filter((row) => row.status === 'Paid' && (row.paidOn ?? '').startsWith(day.slice(0, 7)));
   return {
     date: day,
     dateLabel: day.split('-').reverse().join('/'),
-    weekdayTh: new Intl.DateTimeFormat('th-TH', { weekday: 'long', timeZone: 'Asia/Bangkok' }).format(new Date()),
-    weekdayEn: new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: 'Asia/Bangkok' }).format(new Date()),
+    weekdayTh: new Intl.DateTimeFormat('th-TH', { weekday: 'long', timeZone: 'Asia/Bangkok' }).format(new Date(`${day}T12:00:00+07:00`)),
+    weekdayEn: new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: 'Asia/Bangkok' }).format(new Date(`${day}T12:00:00+07:00`)),
     gymClosed: db.closed.some((row) => row.date === day),
     monthRevenue: paid.reduce((sum, row) => sum + row.amount, 0),
     revenueByTier: [...new Set(paid.map((row) => row.tierName || 'Public'))].map((tierName) => ({
@@ -843,7 +845,7 @@ export function deskHandle(path: string, method: string, rawBody: BodyInit | nul
   }
 
   if (!who) fail('forbidden');
-  if (method === 'GET' && url.pathname === '/api/today') return todayView(db, who);
+  if (method === 'GET' && url.pathname === '/api/today') return todayView(db, who, url.searchParams.get('date') || today());
   if (method === 'GET' && url.pathname === '/api/page') {
     if (who.role !== 'Owner') fail('forbidden');
     return readPage(db, true);
@@ -938,6 +940,7 @@ export function deskHandle(path: string, method: string, rawBody: BodyInit | nul
     return passView(db, person);
   }
   if (method === 'GET' && url.pathname === '/api/schedule') return schedule(db, url);
+  if (method === 'GET' && url.pathname === '/api/schedule/closed-days') return db.closed;
   if (method === 'GET' && url.pathname === '/api/schedule/templates') return classTemplates(db);
   if (method === 'POST' && url.pathname === '/api/schedule/templates') return saveTemplate(db, null, JSON.parse(String(rawBody ?? '{}')));
   if (method === 'PUT' && url.pathname.startsWith('/api/schedule/templates/')) return saveTemplate(db, decodeURIComponent(url.pathname.slice('/api/schedule/templates/'.length)), JSON.parse(String(rawBody ?? '{}')));
@@ -949,7 +952,10 @@ export function deskHandle(path: string, method: string, rawBody: BodyInit | nul
   }
   if (method === 'POST' && url.pathname.startsWith('/api/checkin/')) return checkIn(db, parts[2]);
   if (method === 'POST' && url.pathname === '/api/bookings/walk-ins') return walkIn(db, body);
-  if (method === 'POST' && url.pathname === '/api/bookings/classes') return bookClass(db, { ...body, studentId: who.studentId ?? '' });
+  if (method === 'POST' && url.pathname === '/api/bookings/classes') {
+    const staff = who.role === 'Owner' || who.role === 'Trainer';
+    return bookClass(db, staff ? body : { ...body, studentId: who.studentId ?? '' }, staff);
+  }
   if (method === 'POST' && url.pathname === '/api/bookings/privates') return requestPrivate(db, { ...body, studentId: who.studentId ?? '' });
   if (method === 'POST' && /\/api\/privates\/[^/]+\/accept$/.test(url.pathname)) return setSlot(db, parts[2], 'Accepted');
   if (method === 'POST' && /\/api\/privates\/[^/]+\/decline$/.test(url.pathname)) return setSlot(db, parts[2], 'Open');
@@ -1290,7 +1296,7 @@ function schedule(db: Db, url: URL) {
     from, to,
     classes: db.sessions.filter((row) => row.date >= from && row.date <= to && row.status !== 'Cancelled').map((row) => ({
       id: row.id, date: row.date, startTime: row.start, endTime: row.end, name: row.name, nameTh: row.nameTh, status: row.status,
-      booked: taken(row.id), capacity: row.capacity, trainerName: row.trainerName,
+      booked: taken(row.id), capacity: row.capacity, spotsLeft: Math.max(0, row.capacity - taken(row.id)), started: classStarted(row), trainerName: row.trainerName,
       guests: db.bookings.filter((item) => item.sessionId === row.id && item.status !== 'Cancelled').map((item) => nameOf(db, item.studentId)),
     })),
     privates: db.slots.filter((row) => row.date >= from && row.date <= to).map((row) => ({
@@ -1304,9 +1310,15 @@ function schedule(db: Db, url: URL) {
   };
 }
 
-function bookClass(db: Db, body: Record<string, string>) {
+function classStarted(row: { date: string; start: string }): boolean {
+  return Date.now() >= Date.parse(`${row.date}T${row.start}:00+07:00`);
+}
+
+function bookClass(db: Db, body: Record<string, string>, staff = false) {
   const row = db.sessions.find((item) => item.id === body['classSessionId']);
   if (!row) fail('not_found');
+  if (db.closed.some((item) => item.date === row.date)) fail('gym_closed');
+  if (!staff && classStarted(row)) fail('class_started');
   const person = body['studentId']
     ? db.students.find((item) => item.id === body['studentId']) ?? fail('not_found')
     : ensureStudent(db, body['displayName'], body['phone'], body['lineId']);
@@ -1324,8 +1336,20 @@ function bookClass(db: Db, body: Record<string, string>) {
     db.payments.push(payment);
   }
   db.bookings.push(booking);
+  if (staff && body['markPaid'] && payment) {
+    payment.status = 'Paid';
+    payment.method = body['method'] || 'Cash';
+    payment.paidOn = today();
+    booking.paymentStatus = 'Paid';
+    booking.amountPaid = amount;
+    booking.amountDue = 0;
+  }
+  if (staff && body['checkInNow']) {
+    booking.checkedIn = true;
+    booking.status = 'Completed';
+  }
   save(db);
-  return { bookingId: booking.id, passToken: person.passToken, amountDue: booking.amountDue, paymentId: payment?.id ?? null, promptPayPayload: payment?.promptPayPayload ?? null, status: amount ? 'pending' : 'paid' };
+  return { bookingId: booking.id, passToken: person.passToken, amountDue: booking.amountDue, paymentId: payment?.id ?? null, promptPayPayload: payment?.promptPayPayload ?? null, status: booking.amountDue ? 'pending' : 'paid' };
 }
 
 function requestPrivate(db: Db, body: Record<string, string>) {
@@ -1382,7 +1406,7 @@ function checkIn(db: Db, bookingId: string) {
 
 function walkIn(db: Db, body: Record<string, string>) {
   const person = ensureStudent(db, body['displayName'], body['phone']);
-  const created = bookClass(db, { ...body, displayName: person.displayName, phone: person.phone, studentId: person.id });
+  const created = bookClass(db, { ...body, displayName: person.displayName, phone: person.phone, studentId: person.id }, true);
   const booking = db.bookings.find((row) => row.id === created.bookingId);
   if (booking) {
     booking.checkedIn = true;

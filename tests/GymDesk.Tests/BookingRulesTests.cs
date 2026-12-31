@@ -43,6 +43,15 @@ public class CapacityTests
         Assert.False(BookingRules.CanAcceptAnother(16, 16));
         Assert.False(BookingRules.CanAcceptAnother(1, 1));
     }
+
+    [Fact]
+    public void Student_booking_closes_when_the_class_starts()
+    {
+        var start = new DateTime(2026, 12, 31, 0, 30, 0, DateTimeKind.Utc);
+        Assert.True(BookingRules.StudentBookingOpen(start, start.AddMinutes(-1)));
+        Assert.False(BookingRules.StudentBookingOpen(start, start));
+        Assert.False(BookingRules.StudentBookingOpen(start, start.AddMinutes(1)));
+    }
 }
 
 public class RoomOverlapTests

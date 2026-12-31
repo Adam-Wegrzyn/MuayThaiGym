@@ -14,6 +14,8 @@ public static class BookingRules
 
     public static bool CanAcceptAnother(int capacity, int counted) => counted < capacity;
 
+    public static bool StudentBookingOpen(DateTime startsAtUtc, DateTime utcNow) => utcNow < startsAtUtc;
+
     public static bool BlocksRoom(RoomBookingStatus status) => status != RoomBookingStatus.Cancelled;
 
     /// <summary>Checkout is exclusive: leaving on the morning of <paramref name="end"/> does not overlap a stay that starts that day.</summary>

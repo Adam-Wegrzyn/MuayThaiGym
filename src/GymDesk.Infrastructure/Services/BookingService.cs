@@ -16,6 +16,8 @@ public sealed class BookingService(GymOps ops) : IBookingService
         var local = GymClock.ToLocal(session.StartsAtUtc, gym.TimeZoneId);
         if (await ops.Db.ClosedDays.AnyAsync(day => day.GymId == gym.Id && day.Date == local.Date, ct))
             throw new AppException("gym_closed", "The gym is closed that day.");
+        if (!staff && !BookingRules.StudentBookingOpen(session.StartsAtUtc, DateTime.UtcNow))
+            throw new AppException("class_started", "This class has already started.");
 
         var student = await ops.ResolveStudentAsync(gym, request.StudentId, request.DisplayName, request.Phone, request.LineId, request.Email, staff, ct);
         await using var tx = await ops.Db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);

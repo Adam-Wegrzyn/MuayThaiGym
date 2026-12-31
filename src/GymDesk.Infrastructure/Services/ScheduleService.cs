@@ -179,7 +179,8 @@ public sealed class ScheduleService(GymOps ops) : IScheduleService
                 Math.Max(0, session.Capacity - booked),
                 session.TrainerId is Guid trainerId && trainers.TryGetValue(trainerId, out var name) ? name : null,
                 session.TrainerId,
-                guests);
+                guests,
+                session.StartsAtUtc <= DateTime.UtcNow);
         }).ToList();
     }
 
@@ -216,7 +217,7 @@ public sealed class ScheduleService(GymOps ops) : IScheduleService
     {
         var rows = await ClassesAsync(gym, from, to, ct);
         return rows.Where(row => row.Status == ClassSessionStatus.Scheduled.ToString()).Select(row => new PublicClassDto(
-            row.Id, row.Name, row.NameTh, row.Date, row.StartTime, row.EndTime, row.Capacity, row.Booked, row.SpotsLeft, row.TrainerName, row.Status)).ToList();
+            row.Id, row.Name, row.NameTh, row.Date, row.StartTime, row.EndTime, row.Capacity, row.Booked, row.SpotsLeft, row.TrainerName, row.Status, row.Started)).ToList();
     }
 
     private static ClassTemplateDto Map(ClassTemplate template, IReadOnlyDictionary<Guid, string> trainers) => new(
@@ -245,7 +246,12 @@ public sealed class PublicService(GymOps ops, ScheduleService schedule) : IPubli
         var trainers = await ops.Db.Trainers.Where(t => t.GymId == gym.Id && t.IsActive)
             .Select(t => new PublicTrainerDto(t.Id, t.DisplayName, t.DisplayNameTh, t.Bio, t.Color)).ToListAsync(ct);
         var slots = await OpenSlotsAsync(gym, today, today.AddDays(14), ct);
-        return new PublicHomeDto(MapGym(gym), classes, packages.Select(PublicCatalog.Package).ToList(), rooms, trainers, slots);
+        var closedDays = await ops.Db.ClosedDays
+            .Where(day => day.GymId == gym.Id && day.Date >= today && day.Date <= today.AddDays(14))
+            .OrderBy(day => day.Date)
+            .Select(day => GymClock.DateText(day.Date))
+            .ToListAsync(ct);
+        return new PublicHomeDto(MapGym(gym), classes, packages.Select(PublicCatalog.Package).ToList(), rooms, trainers, slots, closedDays);
     }
 
     public async Task<List<PublicClassDto>> ClassesAsync(string slug, DateOnly from, DateOnly to, CancellationToken ct)

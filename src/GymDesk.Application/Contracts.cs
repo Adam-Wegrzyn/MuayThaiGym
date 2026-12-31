@@ -81,7 +81,8 @@ public record PublicClassDto(
     int Booked,
     int SpotsLeft,
     string? TrainerName,
-    string Status);
+    string Status,
+    bool Started);
 
 public record PublicTrainerDto(Guid Id, string DisplayName, string? DisplayNameTh, string? Bio, string Color);
 
@@ -99,7 +100,8 @@ public record PublicHomeDto(
     List<PublicPackageDto> Packages,
     List<PublicRoomDto> Rooms,
     List<PublicTrainerDto> Trainers,
-    List<PublicSlotDto> Slots);
+    List<PublicSlotDto> Slots,
+    List<string> ClosedDays);
 
 public record ClassBookRequest(
     Guid ClassSessionId,
@@ -302,7 +304,8 @@ public record ScheduleClassDto(
     int SpotsLeft,
     string? TrainerName,
     Guid? TrainerId,
-    List<string> Guests);
+    List<string> Guests,
+    bool Started);
 
 public record SchedulePrivateDto(
     Guid Id,
@@ -701,7 +704,7 @@ public interface ICheckInService
 
 public interface IDashboardService
 {
-    Task<TodayDto> TodayAsync(CancellationToken ct);
+    Task<TodayDto> TodayAsync(DateOnly? date, CancellationToken ct);
     Task<MonthReportDto> MonthAsync(int year, int month, CancellationToken ct);
 }
 

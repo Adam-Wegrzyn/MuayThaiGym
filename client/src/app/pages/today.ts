@@ -28,27 +28,33 @@ interface Today {
       <h1>{{ day.dateLabel }}</h1>
       @if (day.gymClosed) { <div class="banner">{{ i18n.t('closed') }}</div> }
       @if (message()) { <div class="banner ok">{{ message() }}</div> }
-
-      @for (row of day.classes; track row.sessionId) {
-        <p class="section-title">{{ i18n.lang() === 'th' ? row.nameTh : row.name }} · {{ i18n.dmy(row.date) }} · {{ row.startTime }}</p>
-        <article class="card">
-          <p>{{ row.trainerName }} · {{ row.booked }}/{{ row.capacity }}</p>
-          @for (person of row.roster; track person.bookingId) {
-            <button class="person" type="button" [disabled]="person.checkedIn" (click)="checkIn(person.bookingId)">
-              <span>{{ person.name }}
-                <small>
-                  {{ i18n.dmy(row.date) }} · {{ row.startTime }}
-                  @if (person.sessionsRemaining !== null) { · {{ i18n.t('sessionsLeft') }} {{ person.sessionsRemaining }} }
-                  @if (person.amountDue > 0) { · {{ i18n.t('unpaid') }} {{ i18n.baht(person.amountDue) }} }
-                </small>
-              </span>
-              <span class="tick">{{ person.checkedIn ? '✓' : '' }}</span>
-            </button>
-          }
-          @if (!row.roster.length) { <p class="empty">{{ i18n.t('empty') }}</p> }
-        </article>
+      <label class="field">{{ i18n.t('classDate') }}
+        <input type="date" [value]="classDay()" [min]="earliest()" [max]="latest()" (change)="pickClassDay($event)" />
+      </label>
+      @if (classBoard(); as board) {
+        @if (board.gymClosed) { <div class="banner">{{ i18n.t('gymClosedDay') }}</div> }
+        @for (row of board.classes; track row.sessionId) {
+          <p class="section-title">{{ i18n.lang() === 'th' ? row.nameTh : row.name }} · {{ i18n.dmy(row.date) }} · {{ row.startTime }}</p>
+          <article class="card">
+            <p>{{ row.trainerName }} · {{ row.booked }}/{{ row.capacity }}</p>
+            <p class="free-line">{{ freeText(row) }}</p>
+            @for (person of row.roster; track person.bookingId) {
+              <button class="person" type="button" [disabled]="person.checkedIn" (click)="checkIn(person.bookingId)">
+                <span>{{ person.name }}
+                  <small>
+                    {{ i18n.dmy(row.date) }} · {{ row.startTime }}
+                    @if (person.sessionsRemaining !== null) { · {{ i18n.t('sessionsLeft') }} {{ person.sessionsRemaining }} }
+                    @if (person.amountDue > 0) { · {{ i18n.t('unpaid') }} {{ i18n.baht(person.amountDue) }} }
+                  </small>
+                </span>
+                <span class="tick">{{ person.checkedIn ? '✓' : '' }}</span>
+              </button>
+            }
+            @if (!row.roster.length) { <p class="empty">{{ i18n.t('empty') }}</p> }
+          </article>
+        }
+        @if (!board.gymClosed && !board.classes.length) { <p class="empty">{{ i18n.t('noClassDay') }}</p> }
       }
-      @if (!day.classes.length) { <p class="empty">{{ i18n.t('noClassDay') }}</p> }
 
       <p class="section-title">{{ i18n.t('privates') }}</p>
       @for (row of day.privates; track row.slotId) {
@@ -151,6 +157,8 @@ export class TodayPage {
   readonly auth = inject(Auth);
   private readonly api = inject(Api);
   readonly data = signal<Today | null>(null);
+  readonly classBoard = signal<Today | null>(null);
+  readonly classDay = signal(bangkokToday());
   readonly dtv = signal<{ revenue: number; byStatus: { status: string; count: number }[]; sources: { source: string; started: number; submitted: number; paid: number }[] } | null>(null);
   readonly message = signal<string | null>(null);
 
@@ -160,6 +168,19 @@ export class TodayPage {
       void this.api.get<{ revenue: number; byStatus: { status: string; count: number }[]; sources: { source: string; started: number; submitted: number; paid: number }[] }>('/api/dtv/summary')
         .then((row) => this.dtv.set(row)).catch(() => undefined);
     }
+  }
+
+  earliest(): string { return addDays(bangkokToday(), -60); }
+  latest(): string { return addDays(bangkokToday(), 14); }
+  freeText(row: ClassRow): string {
+    const left = Math.max(0, row.capacity - row.booked);
+    if (left <= 0) return this.i18n.t('noFreePlaces');
+    return `${left} ${this.i18n.t('placesFree')}`;
+  }
+  async pickClassDay(event: Event): Promise<void> {
+    const day = (event.target as HTMLInputElement).value || bangkokToday();
+    this.classDay.set(day);
+    this.classBoard.set(await this.api.get<Today>(`/api/today?date=${day}`));
   }
 
   laterBookings(day: Today): ClassBooking[] {
@@ -210,6 +231,19 @@ export class TodayPage {
   }
 
   private async load(): Promise<void> {
-    this.data.set(await this.api.get<Today>('/api/today'));
+    const day = await this.api.get<Today>('/api/today');
+    this.data.set(day);
+    if (!this.classDay()) this.classDay.set(day.date || bangkokToday());
+    this.classBoard.set(this.classDay() === (day.date || bangkokToday()) ? day : await this.api.get<Today>(`/api/today?date=${this.classDay()}`));
   }
+}
+
+function bangkokToday(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date());
+}
+
+function addDays(iso: string, days: number): string {
+  const date = new Date(`${iso}T00:00:00+07:00`);
+  date.setDate(date.getDate() + days);
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(date);
 }

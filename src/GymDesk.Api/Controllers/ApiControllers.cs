@@ -76,7 +76,7 @@ public class PublicController(IPublicService catalog, IBookingService bookings, 
 public class TodayController(IDashboardService dashboard) : ControllerBase
 {
     [HttpGet]
-    public Task<TodayDto> Get(CancellationToken ct) => dashboard.TodayAsync(ct);
+    public Task<TodayDto> Get([FromQuery] DateOnly? date, CancellationToken ct) => dashboard.TodayAsync(date, ct);
 }
 
 [ApiController]

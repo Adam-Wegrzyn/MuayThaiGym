@@ -2,15 +2,18 @@ namespace GymDesk.Infrastructure.Services;
 
 public sealed class DashboardService(GymOps ops, ScheduleService schedule) : IDashboardService
 {
-    public async Task<TodayDto> TodayAsync(CancellationToken ct)
+    public async Task<TodayDto> TodayAsync(DateOnly? date, CancellationToken ct)
     {
         ops.RequireStaff();
         var gym = await ops.RequireGymAsync(ct);
         var today = GymClock.Today(gym.TimeZoneId);
-        await SessionGenerator.EnsureAsync(ops.Db, gym, today, today.AddDays(14), ct);
-        var closed = await ops.Db.ClosedDays.AnyAsync(d => d.GymId == gym.Id && d.Date == today, ct);
-        var start = GymClock.LocalDayStartUtc(today, gym.TimeZoneId);
-        var end = GymClock.LocalDayStartUtc(today.AddDays(1), gym.TimeZoneId);
+        var classDay = date ?? today;
+        var from = classDay < today ? classDay : today;
+        var to = classDay > today.AddDays(14) ? classDay : today.AddDays(14);
+        await SessionGenerator.EnsureAsync(ops.Db, gym, from, to, ct);
+        var closed = await ops.Db.ClosedDays.AnyAsync(d => d.GymId == gym.Id && d.Date == classDay, ct);
+        var start = GymClock.LocalDayStartUtc(classDay, gym.TimeZoneId);
+        var end = GymClock.LocalDayStartUtc(classDay.AddDays(1), gym.TimeZoneId);
 
         var sessions = await ops.Db.ClassSessions.Where(s => s.GymId == gym.Id && s.StartsAtUtc >= start && s.StartsAtUtc < end && s.Status == ClassSessionStatus.Scheduled)
             .OrderBy(s => s.StartsAtUtc).ToListAsync(ct);
@@ -147,10 +150,10 @@ public sealed class DashboardService(GymOps ops, ScheduleService schedule) : IDa
             .ToList();
 
         return new TodayDto(
-            GymClock.DateText(today),
-            When.Label(today),
-            When.Thai[(int)today.DayOfWeek],
-            When.English[(int)today.DayOfWeek],
+            GymClock.DateText(classDay),
+            When.Label(classDay),
+            When.Thai[(int)classDay.DayOfWeek],
+            When.English[(int)classDay.DayOfWeek],
             closed,
             paid.Sum(p => p.Amount),
             revenue,

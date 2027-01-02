@@ -3,6 +3,7 @@ import {
   armOwnerDtvDemo, dtvStart, dtvStatus, dtvSubmit, dtvSummary, ensureDtv,
 } from './dtv-desk';
 import { addSection, ensurePage, focusImage, moveSection, putImage, readPage, saveSection, saveTrust } from './page-desk';
+import { phoneKey, samePhone } from './phone';
 
 const KEY = 'camp-desk-v2';
 
@@ -567,9 +568,14 @@ function home(db: Db) {
 }
 
 function ensureStudent(db: Db, name: string, phone: string, lineId?: string, email?: string): Student {
-  const found = db.students.find((row) => row.phone === phone && row.displayName.trim().toLowerCase() === name.trim().toLowerCase());
-  if (found) return found;
-  const created = student(id('s'), name, phone, lineId ?? '', email ?? '', null, id('token'));
+  const key = phoneKey(phone);
+  const matches = db.students.filter((row) => samePhone(row.phone, key));
+  const found = matches.find((row) => row.displayName.trim().toLowerCase() === name.trim().toLowerCase()) ?? matches[0];
+  if (found) {
+    found.phone = key || found.phone;
+    return found;
+  }
+  const created = student(id('s'), name, key || phone, lineId ?? '', email ?? '', null, id('token'));
   db.students.push(created);
   return created;
 }
@@ -814,6 +820,13 @@ export function deskHandle(path: string, method: string, rawBody: BodyInit | nul
       const person = db.students.find((row) => row.passToken === rest.slice(7));
       if (!person) fail('not_found');
       return passView(db, person);
+    }
+    if (method === 'POST' && rest === 'passes/lookup') {
+      const key = phoneKey(body['phone']);
+      const matches = db.students.filter((row) => samePhone(row.phone, key));
+      if (!key || matches.length === 0) fail('pass_not_found');
+      if (matches.length > 1) fail('phone_shared');
+      return { passToken: matches[0].passToken };
     }
     if (method === 'POST' && rest === 'class-bookings') return bookClass(db, body);
     if (method === 'POST' && rest === 'private-requests') return requestPrivate(db, body);

@@ -99,11 +99,15 @@ public sealed class GymOps(GymDeskDbContext db, ICurrentUser current, Billing bi
         if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(phone))
             throw new AppException("name_phone", "Name and phone are required.");
 
-        var trimmedPhone = phone.Trim();
         var trimmedName = name.Trim();
-        var found = await Db.Students.FirstOrDefaultAsync(s => s.GymId == gym.Id && s.Phone == trimmedPhone && s.DisplayName == trimmedName, ct);
+        var phoneKey = PhoneNumber.Canonical(phone) ?? throw new AppException("name_phone", "Name and phone are required.");
+        var candidates = await Db.Students.Where(s => s.GymId == gym.Id && s.Phone != null).ToListAsync(ct);
+        var matches = candidates.Where(s => PhoneNumber.Same(s.Phone, phoneKey)).ToList();
+        var found = matches.FirstOrDefault(s => string.Equals(s.DisplayName, trimmedName, StringComparison.OrdinalIgnoreCase))
+            ?? matches.FirstOrDefault();
         if (found is not null)
         {
+            found.Phone = phoneKey;
             if (!string.IsNullOrWhiteSpace(line))
                 found.LineId = line.Trim();
             if (string.IsNullOrWhiteSpace(found.Email) && !string.IsNullOrWhiteSpace(email))
@@ -115,7 +119,7 @@ public sealed class GymOps(GymDeskDbContext db, ICurrentUser current, Billing bi
         {
             GymId = gym.Id,
             DisplayName = trimmedName,
-            Phone = trimmedPhone,
+            Phone = phoneKey,
             LineId = string.IsNullOrWhiteSpace(line) ? null : line.Trim(),
             Email = string.IsNullOrWhiteSpace(email) ? null : email.Trim(),
             PassToken = NewToken()

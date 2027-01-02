@@ -230,6 +230,21 @@ public class HiddenTierPricingTests
     }
 }
 
+public class PhoneNumberTests
+{
+    [Theory]
+    [InlineData("089 123 4567")]
+    [InlineData("089-123-4567")]
+    [InlineData("+66 89 123 4567")]
+    [InlineData("66891234567")]
+    public void Thai_mobile_numbers_share_one_key(string raw) =>
+        Assert.Equal("0891234567", PhoneNumber.Key(raw));
+
+    [Fact]
+    public void Different_mobiles_do_not_match() =>
+        Assert.False(PhoneNumber.Same("0891234567", "0891234568"));
+}
+
 public class PromptPayTests
 {
     [Fact]

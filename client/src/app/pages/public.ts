@@ -249,6 +249,13 @@ interface Checkout { passToken: string; amountDue: number; promptPayPayload: str
       }
       @if (page()) {
         <p class="muted">Gym photos from the Kontong Google Maps listing. Room photos from Wikimedia Commons.</p>
+        <article class="card">
+          <h2>{{ i18n.t('openBooking') }}</h2>
+          <p class="muted">{{ i18n.t('openBookingHint') }}</p>
+          <label class="field">{{ i18n.t('phone') }} <input [(ngModel)]="lookupPhone" inputmode="tel" /></label>
+          @if (lookupError()) { <div class="banner">{{ lookupError() }}</div> }
+          <button class="btn" type="button" [disabled]="lookupBusy()" (click)="openBooking()">{{ i18n.t('openBooking') }}</button>
+        </article>
         <p><a class="linkish" routerLink="/login">{{ i18n.t('staffLogin') }}</a>
           @if (savedPass()) { · <a class="linkish" [routerLink]="['/g', slug, 'pass', savedPass()]">{{ i18n.t('seePass') }}</a> }
         </p>
@@ -283,6 +290,7 @@ interface Checkout { passToken: string; amountDue: number; promptPayPayload: str
               <p class="muted">{{ i18n.t('scan') }}</p>
             }
             @if (refund()) { <p class="muted">{{ refund() }}</p> }
+            <p>{{ i18n.t('keepPass') }}</p>
             <a class="btn" [routerLink]="['/g', slug, 'pass', result.passToken]">{{ i18n.t('seePass') }}</a>
             <button class="btn ghost" type="button" (click)="close()">{{ i18n.t('close') }}</button>
           } @else {
@@ -343,7 +351,10 @@ export class PublicPage implements OnDestroy {
   readonly sheet = signal(false);
   readonly done = signal<Checkout | null>(null);
   readonly busy = signal(false);
-  readonly savedPass = signal(sessionStorage.getItem('camp-pass'));
+  readonly savedPass = signal(localStorage.getItem('camp-pass') || sessionStorage.getItem('camp-pass'));
+  readonly lookupError = signal<string | null>(null);
+  readonly lookupBusy = signal(false);
+  lookupPhone = '';
   readonly bookedWhen = signal('');
   readonly light = signal<PageImage | null>(null);
   readonly menu = signal(false);
@@ -643,6 +654,20 @@ export class PublicPage implements OnDestroy {
     this.sheet.set(true);
   }
   close(): void { this.sheet.set(false); this.done.set(null); }
+  async openBooking(): Promise<void> {
+    this.lookupBusy.set(true);
+    this.lookupError.set(null);
+    try {
+      const found = await this.api.post<{ passToken: string }>(`/api/public/${this.slug}/passes/lookup`, { phone: this.lookupPhone });
+      localStorage.setItem('camp-pass', found.passToken);
+      this.savedPass.set(found.passToken);
+      await this.router.navigate(['/g', this.slug, 'pass', found.passToken]);
+    } catch (err) {
+      this.lookupError.set(this.i18n.error(err));
+    } finally {
+      this.lookupBusy.set(false);
+    }
+  }
   sheetTitle(): string {
     if (this.room()) return this.i18n.lang() === 'th' && this.room()!.nameTh ? this.room()!.nameTh : this.room()!.name;
     if (this.pack()) return this.i18n.lang() === 'th' ? this.pack()!.nameTh : this.pack()!.name;
@@ -677,6 +702,7 @@ export class PublicPage implements OnDestroy {
         });
       }
       sessionStorage.setItem('camp-pass', result.passToken);
+      localStorage.setItem('camp-pass', result.passToken);
       this.savedPass.set(result.passToken);
       this.bookedWhen.set(when);
       this.done.set(result);

@@ -46,6 +46,10 @@ public class PublicController(IPublicService catalog, IBookingService bookings, 
     [HttpGet("passes/{token}")]
     public Task<PassDto> Pass(string slug, string token, CancellationToken ct) => catalog.PassAsync(slug, token, ct);
 
+    [HttpPost("passes/lookup")]
+    public Task<PassLookupDto> FindPass(string slug, PassLookupRequest request, CancellationToken ct) =>
+        catalog.FindPassAsync(slug, request.Phone, ct);
+
     [HttpPost("class-bookings")]
     public Task<CheckoutDto> BookClass(string slug, ClassBookRequest request, CancellationToken ct) =>
         bookings.BookClassAsync(slug, WithSource(request), false, ct);

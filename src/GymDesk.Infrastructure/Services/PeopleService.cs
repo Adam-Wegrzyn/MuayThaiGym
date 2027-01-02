@@ -9,14 +9,17 @@ public sealed class StudentService(GymOps ops) : IStudentService
     {
         ops.RequireStaff();
         var gym = await ops.RequireGymAsync(ct);
-        var students = ops.Db.Students.Where(s => s.GymId == gym.Id && s.IsActive);
+        var students = await ops.Db.Students.Where(s => s.GymId == gym.Id && s.IsActive).OrderBy(s => s.DisplayName).ToListAsync(ct);
         if (!string.IsNullOrWhiteSpace(query))
         {
             var term = query.Trim();
-            students = students.Where(s => s.DisplayName.Contains(term) || (s.Phone != null && s.Phone.Contains(term)) || (s.LineId != null && s.LineId.Contains(term)));
+            var phoneTerm = PhoneNumber.Key(term);
+            students = students.Where(s => s.DisplayName.Contains(term, StringComparison.OrdinalIgnoreCase)
+                || (s.Phone != null && (s.Phone.Contains(term) || (phoneTerm.Length >= 3 && PhoneNumber.Key(s.Phone).Contains(phoneTerm))))
+                || (s.LineId != null && s.LineId.Contains(term, StringComparison.OrdinalIgnoreCase))).ToList();
         }
 
-        var list = await students.OrderBy(s => s.DisplayName).Take(500).ToListAsync(ct);
+        var list = students.Take(500).ToList();
         var ids = list.Select(s => s.Id).ToList();
         var passes = await ops.Db.StudentPackages.Where(p => ids.Contains(p.StudentId) && p.Status == StudentPackageStatus.Active).ToListAsync(ct);
         var tiers = await ops.Db.PriceTiers.Where(t => t.GymId == gym.Id).ToDictionaryAsync(t => t.Id, t => t.Name, ct);
@@ -62,7 +65,7 @@ public sealed class StudentService(GymOps ops) : IStudentService
         if (id is null)
             ops.Db.Students.Add(student);
         student.DisplayName = request.DisplayName.Trim();
-        student.Phone = Blank(request.Phone);
+        student.Phone = PhoneNumber.Canonical(request.Phone);
         student.LineId = Blank(request.LineId);
         student.Email = Blank(request.Email);
         student.PriceTierId = request.PriceTierId;

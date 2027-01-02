@@ -94,6 +94,10 @@ public record PublicSlotDto(
     string StartTime,
     string EndTime);
 
+public record PassLookupDto(string PassToken);
+
+public record PassLookupRequest(string? Phone);
+
 public record PublicHomeDto(
     GymPublicDto Gym,
     List<PublicClassDto> Upcoming,
@@ -633,6 +637,7 @@ public interface IPublicService
     Task<List<PublicClassDto>> ClassesAsync(string slug, DateOnly from, DateOnly to, CancellationToken ct);
     Task<List<PublicRoomDto>> RoomsAsync(string slug, DateOnly? checkIn, DateOnly? checkOut, CancellationToken ct);
     Task<PassDto> PassAsync(string slug, string token, CancellationToken ct);
+    Task<PassLookupDto> FindPassAsync(string slug, string? phone, CancellationToken ct);
 }
 
 public interface IScheduleService

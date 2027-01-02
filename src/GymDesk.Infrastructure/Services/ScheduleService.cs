@@ -277,6 +277,21 @@ public sealed class PublicService(GymOps ops, ScheduleService schedule) : IPubli
         }).ToList();
     }
 
+    public async Task<PassLookupDto> FindPassAsync(string slug, string? phone, CancellationToken ct)
+    {
+        var gym = await ops.GymBySlugAsync(slug, ct);
+        var key = PhoneNumber.Key(phone);
+        if (key.Length < 8)
+            throw new AppException("pass_not_found", "No booking found for this phone.", 404);
+        var students = await ops.Db.Students.Where(s => s.GymId == gym.Id && s.Phone != null).ToListAsync(ct);
+        var matches = students.Where(s => PhoneNumber.Same(s.Phone, key)).ToList();
+        if (matches.Count == 0)
+            throw new AppException("pass_not_found", "No booking found for this phone.", 404);
+        if (matches.Count > 1)
+            throw new AppException("phone_shared", "More than one student uses this phone. Ask the gym.", 409);
+        return new PassLookupDto(matches[0].PassToken);
+    }
+
     public async Task<PassDto> PassAsync(string slug, string token, CancellationToken ct)
     {
         var gym = await ops.GymBySlugAsync(slug, ct);

@@ -22,10 +22,13 @@ public sealed class AuthService(UserManager<AppUser> users, GymDeskDbContext db,
         if (await users.FindByEmailAsync(email) is not null)
             throw new AppException("email_taken", "That email is already registered.");
 
-        var phone = string.IsNullOrWhiteSpace(request.Phone) ? null : request.Phone.Trim();
-        var student = phone is null
-            ? null
-            : await db.Students.FirstOrDefaultAsync(s => s.GymId == gym.Id && s.Phone == phone, ct);
+        var phone = PhoneNumber.Canonical(request.Phone);
+        Student? student = null;
+        if (phone is not null)
+        {
+            var rows = await db.Students.Where(s => s.GymId == gym.Id && s.Phone != null).ToListAsync(ct);
+            student = rows.FirstOrDefault(s => PhoneNumber.Same(s.Phone, phone));
+        }
         if (student is null)
         {
             student = new Student
